@@ -241,7 +241,8 @@ export class Girl {
     // orelhas e brincos
     for (const s of [1, -1]) {
       b.add(G.sph, o.skin, { x: 0.33 * s, y: cy, sx: 0.08, sy: 0.12, sz: 0.08 });
-      b.add(G.sph, '#f6d56b', { x: 0.345 * s, y: cy - 0.07, s: 0.03 });
+      if (o.hoops) b.add(new THREE.TorusGeometry(0.045, 0.009, 4, 14), '#f2cf5b', { x: 0.35 * s, y: cy - 0.12, ry: Math.PI / 2 }); // argolinhas
+      else b.add(G.sph, '#f6d56b', { x: 0.345 * s, y: cy - 0.07, s: 0.03 });
     }
     b.add(G.sph, darker(o.skin, 0.9), { y: cy - 0.03, z: 0.335, sx: 0.07, sy: 0.055, sz: 0.06 }); // nariz
     for (const s of [1, -1]) b.add(G.sph, '#e98a7c', { x: 0.2 * s, y: cy - 0.07, z: 0.27, sx: 0.09, sy: 0.05, sz: 0.04, ry: 0.6 * s });
@@ -281,13 +282,30 @@ export class Girl {
     } else if (o.hair === 'curlySide') {
       // cabelo longo e bem cacheado, jogado para o lado esquerdo dela (+x)
       const rr = (i) => { const v = Math.sin(i * 12.9898) * 43758.5453; return v - Math.floor(v); };
-      b.add(G.sph, hc, { y: cy - 0.12, z: -0.24, sx: 0.66, sy: 0.62, sz: 0.34 }); // volume atrás
-      for (let i = 0; i < 34; i++) { // cascata de cachos no ombro
-        const t = i / 33, x = 0.24 + Math.sin(t * 7) * 0.05 + rr(i) * 0.1, y = cy - 0.05 - t * 1.0, z = -0.12 + t * 0.32 + rr(i + 9) * 0.08;
-        b.add(i % 3 ? G.ico1 : G.sph, i % 4 ? hc : darker(hc, 1.6), { x, y, z, s: 0.17 + rr(i + 3) * 0.08 - t * 0.04 });
+      // topo liso (puxado, risca de lado) + volume atrás + MECHAS EM ESPIRAL (ringlets), como nas fotos
+      const hl = "#3d2a23";
+      b.add(G.sph, hc, { y: cy - 0.2, z: -0.2, sx: 0.62, sy: 0.7, sz: 0.3 }); // volume atrás
+      b.add(G.sph, hc, { x: 0.24, y: cy - 0.42, z: -0.02, sx: 0.3, sy: 0.75, sz: 0.3, rz: 0.08 }); // massa do cabelo jogado no ombro (preenche entre as mechas)
+      // cacho = molinha (tubo em hélice) — fica com cara de cacho em espiral, sem virar bolinhas soltas
+      const strand = (x0, y0, z0, x1, y1, z1, turns, r0, ph, col) => {
+        const A = new THREE.Vector3(x0, y0, z0), B = new THREE.Vector3(x1, y1, z1), dir = B.clone().sub(A), L = dir.length(); dir.normalize();
+        const u = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 0, 1)).normalize(), v = new THREE.Vector3().crossVectors(dir, u);
+        const pts = [], N = Math.round(turns * 8);
+        for (let k = 0; k <= N; k++) {
+          const t = k / N, th = t * turns * Math.PI * 2 + ph, r = r0 * (0.75 + t * 0.5);
+          pts.push(A.clone().addScaledVector(dir, t * L).addScaledVector(u, Math.cos(th) * r).addScaledVector(v, Math.sin(th) * r));
+        }
+        b.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), N * 2, 0.034, 5, false), col, {});
+      };
+      // cachos jogados por cima do ombro esquerdo dela (+x), caindo pela frente
+      for (let i = 0; i < 10; i++) {
+        const u = i / 9, x0 = 0.19 + u * 0.13 + rr(i) * 0.02, z0 = -0.18 + u * 0.24;
+        strand(x0, cy - 0.04 - rr(i) * 0.06, z0, x0 + 0.02 + rr(i + 3) * 0.07, cy - 0.98 - rr(i + 6) * 0.18, z0 + 0.1 + rr(i + 1) * 0.06, 6 + rr(i + 2) * 2, 0.05, i * 1.7, i % 3 ? hc : hl);
       }
-      for (let i = 0; i < 14; i++) { const a = -0.4 + i / 13 * 2.2; b.add(G.ico1, hc, { x: Math.cos(a) * 0.3, y: cy + 0.05 + Math.sin(i) * 0.04, z: -Math.sin(a) * 0.12 - 0.15, s: 0.2 }); } // cachos no topo/trás
-      for (let i = 0; i < 6; i++) b.add(G.ico1, hc, { x: -0.26 - rr(i) * 0.04, y: cy - 0.12 - i * 0.07, z: -0.12, s: 0.13 }); // um pouco atrás da orelha direita
+      // cachos nas costas
+      for (let i = 0; i < 8; i++) { const x0 = -0.22 + i * 0.06; strand(x0, cy - 0.02, -0.27, x0 * 1.1, cy - 0.8 - rr(i + 20) * 0.12, -0.31, 5 + rr(i) * 1.5, 0.048, i * 2.3, i % 3 ? hc : hl); }
+      // cachinhos atrás da orelha direita
+      for (let i = 0; i < 2; i++) strand(-0.26 - i * 0.04, cy - 0.02, -0.08 - i * 0.07, -0.29 - i * 0.03, cy - 0.5, -0.12 - i * 0.07, 3.5, 0.04, i, hc);
       b.add(G.box, darker(o.skin, 0.85), { x: -0.08, y: cy + 0.345, z: 0.1, sx: 0.018, sy: 0.01, sz: 0.24, rx: 0.4 }); // risca de lado
     } else if (o.hair === 'curly') {
       for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; if (Math.sin(a) > 0.55) continue; b.add(G.sph, hc, { x: Math.cos(a) * 0.34, y: cy - 0.15 + (i % 3) * 0.04, z: Math.sin(a) * 0.3, s: 0.22 }); }
@@ -561,7 +579,7 @@ export function buildMaria(opts) {
 }
 // Fefe, a melhor amiga da Maria: pele clara, cachos longos de lado, delineado e gorro de Noel
 export function buildFefe() {
-  const f = new Girl({ skin: "#eec4a6", hair: "curlySide", hairColor: "#151012", outfit: "fefe", hat: "noel", liner: true, bigSmile: true, eyes: "#4a2a18", shoes: "sneaker" });
+  const f = new Girl({ skin: "#e4b391", hair: "curlySide", hairColor: "#161012", hoops: true, outfit: "fefe", hat: "noel", liner: true, bigSmile: true, eyes: "#4a2a18", shoes: "sneaker" });
   // medalha (aparece na foto final da equipe)
   const mb = new Builder();
   mb.add(G.box, "#e0202a", { x: -0.07, y: 0.47, z: 0.22, sx: 0.035, sy: 0.2, sz: 0.01, rz: 0.35, rx: -0.25 });
@@ -895,9 +913,9 @@ export class Kid {
     const hb = new Builder(), cy = 0.24;
     hb.add(G.sph, SK, { y: cy, sx: 0.5, sy: 0.48, sz: 0.46 });
     hb.add(G.sph, HAIR, { y: cy + 0.06, z: -0.04, sx: 0.56, sy: 0.5, sz: 0.52 });
-    hb.add(G.sph, HAIR, { y: cy - 0.12, z: -0.06, sx: 0.66, sy: 0.32, sz: 0.5 }); // volume na altura dos ombros
+    hb.add(G.sph, HAIR, { y: cy - 0.1, z: -0.17, sx: 0.64, sy: 0.34, sz: 0.34 }); // volume atrás, na altura dos ombros (fica atrás do rosto, não embaixo do queixo)
     for (const s of [1, -1]) {
-      hb.add(G.sph, HAIR, { x: 0.25 * s, y: cy - 0.1, z: 0.05, sx: 0.16, sy: 0.3, sz: 0.2 });
+      hb.add(G.sph, HAIR, { x: 0.255 * s, y: cy - 0.04, z: -0.03, sx: 0.13, sy: 0.24, sz: 0.16 }); // mechinhas ao lado do rosto, sem descer pro queixo
       seg(hb, G.cone, HAIR, [0.12 * s, cy + 0.24, 0], [0.38 * s, cy + 0.6, -0.02], 0.045); // trancinha pra cima
       // laço vermelho grande
       hb.add(G.cone, '#e01d2e', { x: 0.2 * s + 0.06, y: cy + 0.38, z: 0.02, sx: 0.12, sy: 0.14, sz: 0.06, rz: Math.PI / 2 });

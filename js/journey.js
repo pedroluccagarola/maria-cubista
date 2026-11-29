@@ -289,7 +289,7 @@ export class Journey {
     for (const m of this.movers) this.scene.remove(m.obj); this.movers = [];
     if (this.reb) { this.scene.remove(this.reb); this.reb = null; }
     for (const p of this.pigeons) this.scene.remove(p.obj); this.pigeons = [];
-    for (const w of this.wavers) w.root.visible = false; this.nextWaver = 40; this.fefe.root.visible = false; this.fefeRun = null;
+    for (const w of this.wavers) w.root.visible = false; this.nextWaver = 40; this.fefe.root.visible = false; this.fefeRun = null; this.hugBounce = null;
     this.grump.root.visible = false; this.dog.root.visible = false; this.duda.root.visible = false; this.noel.visible = false;
     this.gState = null; this.dState = null;
     this.events = T.events.map(e => ({ ...e, fired: false })).sort((a, b) => a.d - b.d);
@@ -699,6 +699,10 @@ export class Journey {
         if (L < 0.06) { this.fefeRun.res?.(); this.fefeRun = null; }
         else { const st = Math.min(L, 6.5 * dt); f.x += dx / L * st; f.z += dz / L * st; this.fefe.root.rotation.y = Math.atan2(dx, dz); }
       }
+      if (this.hugBounce != null && !this.fefeRun) { // pulinhos de alegria no abraço
+        this.hugBounce += dt; const y = this.hugBounce < 2.6 ? Math.abs(Math.sin(this.hugBounce * 5.5)) * 0.07 : 0;
+        this.fefe.root.position.y = y; this.maria.root.position.y = y;
+      }
       this.fefe.update(dt);
     }
   }
@@ -974,7 +978,7 @@ export class Journey {
     f.root.visible = true; f.root.position.set(p.x + 2.5, 0, p.z - 13); f.play('run');
     this.talk(f, 'fefe', 'MARIAAA!! 💖', { offY: 1.25, big: true, slow: 0 });
     sfx.collect?.(6);
-    const tgt = new THREE.Vector3(p.x + 0.7, 0, p.z - 0.05);
+    const tgt = new THREE.Vector3(p.x + 0.64, 0, p.z);
     this.camOrbit = 0;
     this.updateCamera = (dt) => {
       const cam = this.g.camera; this.camOrbit = Math.min(1, this.camOrbit + dt * 0.35);
@@ -986,9 +990,13 @@ export class Journey {
     };
     await new Promise(res => { this.fefeRun = { target: tgt, res }; });
     // o abraço!
-    m.root.rotation.y = Math.PI / 2; f.root.rotation.y = -Math.PI / 2;
-    m.play('hug'); f.play('hug');
-    say(m.head, 'FEFE!! 💖', { cls: 'maria', offY: 1.2, big: true });
+    // abraço de lado, as duas viradas para a câmera (braço por cima do ombro, cabeça encostada) — fica claro que é abraço
+    f.root.position.copy(tgt);
+    m.root.rotation.y = 0.28; f.root.rotation.y = -0.28;
+    m.sideDir = 1; m.sideTilt = 0.32; f.sideDir = -1; f.sideTilt = 0.36;
+    m.play('side'); f.play('side');
+    this.hugBounce = 0;
+    say(m.head, 'FEFE!! 💖', { cls: 'maria', offY: 1.85, big: true }); // acima do balão da Fefe (cabeças juntas no abraço)
     sfx.applause(2, 0.3); sfx.ding();
     const mid = new THREE.Vector3(p.x + 0.35, 1.9, p.z);
     for (let i = 0; i < 7; i++) setTimeout(() => { popText(mid.clone().add(new THREE.Vector3(rand(-0.8, 0.8), rand(0, 0.8), 0)), pick(['💖', '💕', '💗']), true, 0.2); this.sparks.emit(mid, 6, '#ff5a8a', 2.5, 0.6); }, i * 260);

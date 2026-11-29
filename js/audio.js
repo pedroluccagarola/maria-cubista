@@ -2,7 +2,7 @@
 // Jingle Bells (J. Pierpont, 1857), We Wish You a Merry Christmas (trad.), Deck the Halls (trad.),
 // O Tannenbaum (trad.), Drunken Sailor (trad.), Noite Feliz / Silent Night (F. Gruber, 1818).
 
-let ctx = null, master, musicBus, sfxBus, noiseBuf, wheelGain, wheelFilter;
+let ctx = null, master, musicBus, sfxBus, trackBus, noiseBuf, wheelGain, wheelFilter;
 let muted = false;
 try { muted = localStorage.getItem('mc_mute') === '1'; } catch (e) { }
 
@@ -16,7 +16,8 @@ export function initAudio() {
   master = ctx.createGain(); master.gain.value = muted ? 0 : 0.9;
   musicBus = ctx.createGain(); musicBus.gain.value = 0.42;
   sfxBus = ctx.createGain(); sfxBus.gain.value = 0.8;
-  musicBus.connect(comp); sfxBus.connect(comp); comp.connect(master); master.connect(ctx.destination);
+  trackBus = ctx.createGain(); trackBus.gain.value = 1; // músicas gravadas (mp3) do show
+  musicBus.connect(comp); sfxBus.connect(comp); trackBus.connect(comp); comp.connect(master); master.connect(ctx.destination);
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -32,6 +33,49 @@ export function initAudio() {
   });
 }
 export const audioTime = () => ctx ? ctx.currentTime : performance.now() / 1000;
+// atraso real até o som sair no alto-falante (no celular costuma ser maior)
+export const outputLatency = () => ctx ? (ctx.outputLatency || 0) + (ctx.baseLatency || 0) : 0;
+
+// ---------- Músicas gravadas do show (mp3 + mapa de batidas em JSON) ----------
+const tracks = {}, playing = new Set();
+const TRACK_TARGET_DB = -26; // ≈ volume da música gerada do jogo (medido: −26,5 a −28 dB)
+export function loadTrack(name) { // pré-carrega e decodifica; resolve com null se faltar o arquivo
+  if (tracks[name]) return tracks[name];
+  return (tracks[name] = (async () => {
+    const [ab, map] = await Promise.all([
+      fetch(`audio/${name}.mp3`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }),
+      fetch(`audio/${name}.json`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }),
+    ]);
+    const dc = ctx || new OfflineAudioContext(2, 1, 44100);
+    const buffer = await new Promise((res, rej) => dc.decodeAudioData(ab, res, rej));
+    // nivela o volume: mede o RMS do trecho usado e ajusta para ficar igual à música do jogo
+    const seg = map.trecho, sr = buffer.sampleRate, i0 = Math.floor(seg.inicio * sr), i1 = Math.min(buffer.length, Math.floor(seg.fim * sr));
+    let e = 0, n = 0;
+    for (let c = 0; c < buffer.numberOfChannels; c++) { const d = buffer.getChannelData(c); for (let i = i0; i < i1; i += 4) { e += d[i] * d[i]; n++; } }
+    const rmsDb = 10 * Math.log10(e / (n || 1) + 1e-12);
+    const gain = Math.min(1, Math.pow(10, (TRACK_TARGET_DB - rmsDb) / 20));
+    return { name, buffer, map, gain, rmsDb };
+  })().catch(e => { console.warn("[música] sem", name, "— usando a música gerada", e); return null; }));
+}
+// toca um trecho [from, from + dur] do mp3 começando no tempo "when" do AudioContext, com fades
+export function playTrack(tr, when, from, dur, { fadeIn = 1.2, fadeOut = 1.6, vol = 1 } = {}) {
+  if (!ctx || !tr) return null;
+  const src = ctx.createBufferSource(); src.buffer = tr.buffer;
+  const g = ctx.createGain(); src.connect(g); g.connect(trackBus);
+  g.gain.setValueAtTime(0.0001, when);
+  vol *= tr.gain ?? 0.5;
+  g.gain.linearRampToValueAtTime(vol, when + fadeIn);
+  g.gain.setValueAtTime(vol, when + dur - fadeOut);
+  g.gain.linearRampToValueAtTime(0.0001, when + dur);
+  src.start(when, from, dur + 0.05);
+  const h = { src, g }; playing.add(h); src.onended = () => { playing.delete(h); g.disconnect(); };
+  return h;
+}
+export function stopTracks(fade = 0.6) {
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  for (const h of playing) { h.g.gain.cancelScheduledValues(t); h.g.gain.setValueAtTime(h.g.gain.value, t); h.g.gain.linearRampToValueAtTime(0.0001, t + fade); try { h.src.stop(t + fade + 0.05); } catch (e) { } }
+}
 export const isMuted = () => muted;
 export function toggleMute() {
   muted = !muted;
@@ -337,3 +381,5 @@ export const sfx = {
   cymbal() { if (!S()) return; const t = ctx.currentTime; noise(t, 1.2, 0.35, sfxBus, { f: 6000, rel: 1 }); kick(t, 1, sfxBus); },
   ding() { if (!S()) return; const t = ctx.currentTime; bell(hz(84), t, 0.2, sfxBus, 1); bell(hz(91), t + 0.12, 0.15, sfxBus, 1.2); },
 };
+// (testes) acesso aos barramentos para medir volume
+export const __audioDebug = () => ({ ctx, musicBus, trackBus, master });

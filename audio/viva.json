@@ -1,0 +1,209 @@
+{
+ "arquivo": "viva.mp3",
+ "duracao": 64.71,
+ "bpm": 110.97,
+ "periodoBatida": 0.5407,
+ "primeiraBatida": 0.12,
+ "faseTempoForte": 1,
+ "trecho": {
+  "inicio": 11.46,
+  "fim": 45.46,
+  "fadeEntrada": 1.2,
+  "fadeSaida": 1.6
+ },
+ "notas": [
+  {
+   "t": 13.66,
+   "forte": true,
+   "lado": 1
+  },
+  {
+   "t": 14.74,
+   "forte": false,
+   "lado": 0
+  },
+  {
+   "t": 15.78,
+   "forte": true,
+   "lado": 1
+  },
+  {
+   "t": 17.98,
+   "forte": true,
+   "lado": 0
+  },
+  {
+   "t": 19.08,
+   "forte": false,
+   "lado": 0
+  },
+  {
+   "t": 21.21,
+   "forte": false,
+   "lado": 0
+  },
+  {
+   "t": 22.29,
+   "forte": true,
+   "lado": 1
+  },
+  {
+   "t": 23.35,
+   "forte": false,
+   "lado": 0
+  },
+  {
+   "t": 24.45,
+   "forte": true,
+   "lado": 1
+  },
+  {
+   "t": 25.51,
+   "forte": false,
+   "lado": 1
+  },
+  {
+   "t": 26.63,
+   "forte": false,
+   "lado": 1
+  },
+  {
+   "t": 27.7,
+   "forte": false,
+   "lado": 0
+  },
+  {
+   "t": 28.81,
+   "forte": true,
+   "lado": 1
+  },
+  {
+   "t": 30.94,
+   "forte": true,
+   "lado": 0
+  },
+  {
+   "t": 32.02,
+   "forte": false,
+   "lado": 0
+  },
+  {
+   "t": 33.08,
+   "forte": true,
+   "lado": 0
+  },
+  {
+   "t": 34.18,
+   "forte": false,
+   "lado": 1
+  },
+  {
+   "t": 35.27,
+   "forte": false,
+   "lado": 1
+  },
+  {
+   "t": 36.35,
+   "forte": false,
+   "lado": 1
+  },
+  {
+   "t": 37.44,
+   "forte": true,
+   "lado": 0,
+   "dupla": true
+  },
+  {
+   "t": 38.5,
+   "forte": false,
+   "lado": 0
+  },
+  {
+   "t": 39.57,
+   "forte": true,
+   "lado": 1
+  },
+  {
+   "t": 41.23,
+   "forte": false,
+   "lado": 1
+  },
+  {
+   "t": 41.79,
+   "forte": true,
+   "lado": 0
+  }
+ ],
+ "batidas": [
+  11.46,
+  12.05,
+  12.58,
+  13.1,
+  13.66,
+  14.15,
+  14.74,
+  15.24,
+  15.78,
+  16.34,
+  16.88,
+  17.42,
+  17.98,
+  18.52,
+  19.08,
+  19.58,
+  20.16,
+  20.64,
+  21.21,
+  21.75,
+  22.29,
+  22.86,
+  23.35,
+  23.92,
+  24.45,
+  24.99,
+  25.51,
+  26.09,
+  26.63,
+  27.13,
+  27.7,
+  28.23,
+  28.81,
+  29.29,
+  29.88,
+  30.42,
+  30.94,
+  31.48,
+  32.02,
+  32.56,
+  33.08,
+  33.66,
+  34.18,
+  34.76,
+  35.27,
+  35.81,
+  36.35,
+  36.88,
+  37.44,
+  37.97,
+  38.5,
+  39.03,
+  39.57,
+  40.12,
+  40.7,
+  41.23,
+  41.79,
+  42.27,
+  42.85,
+  43.38,
+  43.92,
+  44.44,
+  45
+ ],
+ "analise": {
+  "metodo": "fluxo espectral (graves+total+agudos) no navegador, BPM por autocorrelação, fase por pente, tempo forte pelos graves",
+  "desvioMedianoMs": 0,
+  "desvioP90Ms": 80,
+  "contrasteNaBatida": 7.43,
+  "faixas": "lado 0 = esquerda (ataque de grave domina: bumbo/baixo), lado 1 = direita (ataque agudo: caixa/prato/voz); dividido pela mediana da razão grave/agudo; dupla = as duas faixas juntas nos tempos fortes mais intensos do refrão; refrao = batida extra nos trechos mais altos"
+ }
+}

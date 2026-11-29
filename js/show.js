@@ -5,19 +5,28 @@ import { setupShadow, castAll } from './util.js';
 import { Builder, G, canvasTex, damp, lerp, clamp, rand, pick, softTex, VC_GLOW_TWINKLE, glowSprite, IS_MOBILE, fmt, starShapeGeo, roundRect, easeInOut, mat } from './util.js';
 import { buildMaria, buildFefe, buildTeamGirl, Grump, Dog, Kid, makeCrowd } from './characters.js';
 import { xmasTree, giftDeco, drawIcon } from './props.js';
-import { playSong, stopSong, sfx, audioTime, SONG_INFO, initAudio } from './audio.js';
+import { playSong, stopSong, sfx, audioTime, outputLatency, SONG_INFO, initAudio, loadTrack, playTrack, stopTracks } from './audio.js';
 import { $, say, toast, setFollowers, showHUD, setPlace, fadeTo, wait, dialog, hideDialog, flash, cine, show, popText, clearBubbles } from './ui.js';
 import { Confetti, Sparks, Snow, shake } from './fx.js';
 
 const STAR = starShapeGeo(0.25);
 const LIGHTS = ['#ff4d4d', '#ffd34d', '#4dff88', '#4dc3ff', '#ff7fe0', '#ffffff'];
+// Medley do show. "track" = mp3 em audio/ com mapa de batidas (audio/<nome>.json, gerado pela análise);
+// se o mp3 não carregar, o bloco usa a música gerada em código ("song") como reserva.
 const SECTIONS = [
-  { song: 'jingle', bars: 8, theme: 'natal', title: '🎄 Abertura de Natal', colors: ['#ff3a3a', '#3aff7a', '#ffd34d'], icon: '⭐' },
-  { song: 'sailor', bars: 8, theme: 'piratas', title: '✨ Flashback: Piratas do Caribe', colors: ['#3ab8ff', '#1affd5', '#ffd34d'], icon: '🏴‍☠️' },
-  { song: 'pop', bars: 8, theme: 'pop', title: '✨ Flashback: o Rei do Pop', colors: ['#ff4fff', '#ffffff', '#7a5cff'], icon: '🧤' },
-  { song: 'rock', bars: 8, theme: 'rock', title: '✨ Flashback: Noite do Rock', colors: ['#ff2020', '#ff8a00', '#ffffff'], icon: '🎸' },
-  { song: 'wish', bars: 17, theme: 'final', title: '🎁 Grande final de Natal!', colors: ['#ffd34d', '#ff4fa3', '#4dff88'], icon: '🎁' },
+  { track: 'viva', song: 'deck', bars: 8, theme: 'viva', title: '🌼 Viva – A Vida é uma Festa!', colors: ['#ff8a00', '#ff4fa3', '#9b4dff', '#ffd34d'], icon: '🌼', icon2: '🪅' },
+  { track: 'rock', song: 'rock', bars: 8, theme: 'rock', title: '✨ Flashback: Noite do Rock', colors: ['#ff2020', '#ff8a00', '#ffffff'], icon: '🎸', icon2: '⚡' },
+  { track: 'pop', song: 'pop', bars: 8, theme: 'pop', title: '✨ Flashback: o Rei do Pop', colors: ['#ff4fff', '#ffffff', '#7a5cff'], icon: '🧤', icon2: '🕺' },
+  { track: 'piratas', song: 'sailor', bars: 8, theme: 'piratas', title: '✨ Flashback: Piratas do Caribe', colors: ['#3ab8ff', '#1affd5', '#ffd34d'], icon: '🏴‍☠️', icon2: '⚓' },
+  { song: 'wish', bars: 17, theme: 'final', title: '🎁 Grande final de Natal!', colors: ['#ffd34d', '#ff4fa3', '#4dff88'], icon: '🎁', icon2: '⭐' },
 ];
+const OPENING = { theme: 'natal', title: '🎄 Abertura de Natal', colors: ['#ff3a3a', '#3aff7a', '#ffd34d'], icon: '⭐' };
+// ===== CALIBRAGEM DO RITMO =====
+// Se os ícones chegarem ANTES da batida, aumente; se chegarem DEPOIS, diminua (em segundos, ex.: 0.03).
+// A latência do alto-falante (AudioContext.outputLatency) já é descontada automaticamente.
+export const RHYTHM_OFFSET = 0;
+const BLOCK_OVERLAP = 1.0; // segundos de transição (um bloco sai em fade enquanto o próximo entra)
+export function preloadShowMusic() { for (const sec of SECTIONS) if (sec.track) loadTrack(sec.track); }
 
 export class ShowScene {
   constructor(g, name) {
@@ -60,6 +69,7 @@ export class ShowScene {
     this.lightLevel = 1; this.lightTarget = 1;
     this.tossLight = new THREE.PointLight('#fff1d6', 0, 0, 1.2); s.add(this.tossLight);
     this.mode = 'intro';
+    preloadShowMusic();
     this.rh = null;
     this.onTap = this.onTap.bind(this); this.onKey = this.onKey.bind(this);
   }
@@ -98,7 +108,8 @@ export class ShowScene {
     for (const z of [-19.5, 19.5]) { b.add(G.box, '#2f7d4a', { y: 2, z, sx: 44, sy: 4, sz: 0.5 }); b.add(G.box, '#eeebe2', { y: 8.25, z, sx: 44, sy: 8.5, sz: 0.5 }); }
     for (const s of [-1, 1]) { b.add(G.box, '#2f7d4a', { x: s * 21.5, y: 2, sx: 0.5, sy: 4, sz: 40 }); b.add(G.box, '#eeebe2', { x: s * 21.5, y: 8.25, sx: 0.5, sy: 8.5, sz: 40 }); }
     for (const z of [-19.2, 19.2]) for (let i = 0; i < 9; i++) {
-      const x = -18 + i * 4.5; b.add(G.box, '#d9d5ca', { x, y: 10.2, z, sx: 3.2, sy: 1.9, sz: 0.12 }); b.glow(G.box, '#1d2a55', { x, y: 10.2, z: z * 0.995, sx: 2.9, sy: 1.6, sz: 0.06 });
+      const x = -18 + i * 4.5; if (z < 0 && Math.abs(x) < 7) continue; // a faixa de Feliz Natal fica no meio
+      b.add(G.box, '#d9d5ca', { x, y: 10.2, z, sx: 3.2, sy: 1.9, sz: 0.12 }); b.glow(G.box, '#1d2a55', { x, y: 10.2, z: z * 0.995, sx: 2.9, sy: 1.6, sz: 0.06 });
       b.add(G.box, '#d9d5ca', { x, y: 10.2, z: z * 0.993, sx: 0.08, sy: 1.6, sz: 0.05 });
     }
     for (const s of [-1, 1]) for (let i = 0; i < 7; i++) { const z = -15 + i * 5; b.glow(G.box, '#1d2a55', { x: s * 21.2, y: 10.2, z, sx: 0.06, sy: 1.6, sz: 2.9 }); }
@@ -202,6 +213,40 @@ export class ShowScene {
     for (let i = 0; i < 4; i++) b.add(G.box, '#dddddd', { x: -0.15 + i * 0.1, y: 5.5, z: 0.18, sx: 0.02, sy: 7, sz: 0.02 });
     b.glow(new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(0.8, 1.6), new THREE.Vector2(0.3, 1.6), new THREE.Vector2(0.9, 3), new THREE.Vector2(-0.4, 1.2), new THREE.Vector2(0.1, 1.2), new THREE.Vector2(-0.5, 0)]), { depth: 0.2, bevelEnabled: false }), '#ffd34d', { x: 3, y: 4, s: 1.3 });
     P.rock = b.build(); P.rock.position.set(0, -12, -7.5); P.rock.rotation.z = -0.35;
+    // Viva – A Vida é uma Festa: violão, caveirinhas coloridas e fofas, flores de cempasúchil
+    b = new Builder();
+    b.add(G.sph, '#c8782a', { y: 1.4, sx: 2.6, sy: 2.4, sz: 0.7 }); b.add(G.sph, '#c8782a', { y: 3.0, sx: 2.0, sy: 1.9, sz: 0.7 });
+    b.add(G.cyl, '#3a1f10', { y: 1.9, sx: 0.75, sy: 0.72, sz: 0.75, rx: Math.PI / 2 });
+    b.add(G.box, '#5a3018', { y: 5.6, sx: 0.42, sy: 4.4, sz: 0.25 }); b.add(G.box, '#3a1f10', { y: 8.1, sx: 0.7, sy: 0.9, sz: 0.25 });
+    b.add(G.box, '#3a1f10', { y: 0.9, sx: 1.0, sy: 0.14, sz: 0.3 });
+    for (let i = 0; i < 6; i++) b.add(G.box, '#f2f2f2', { x: -0.15 + i * 0.06, y: 4.5, z: 0.38, sx: 0.015, sy: 7.2, sz: 0.015 });
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; b.add(G.sph, ['#ff4fa3', '#ffd34d', '#9b4dff', '#3ab8ff'][i % 4], { x: Math.cos(a) * 1.0, y: 1.4 + Math.sin(a) * 0.9, z: 0.36, s: 0.22 }); } // flores pintadas no tampo
+    const skull = (x, z, col, s) => {
+      b.add(G.sph, '#fff6ea', { x, y: 0.75 * s, z, sx: 1.2 * s, sy: 1.05 * s, sz: 1.1 * s }); b.add(G.box, '#fff6ea', { x, y: 0.25 * s, z: z + 0.08 * s, sx: 0.7 * s, sy: 0.35 * s, sz: 0.7 * s });
+      for (const e of [-1, 1]) { b.add(G.sph, col, { x: x + e * 0.24 * s, y: 0.8 * s, z: z + 0.45 * s, s: 0.34 * s }); b.add(G.sph, '#1a1020', { x: x + e * 0.24 * s, y: 0.8 * s, z: z + 0.52 * s, s: 0.2 * s }); b.add(G.sph, '#ffffff', { x: x + e * 0.24 * s + 0.04 * s, y: 0.85 * s, z: z + 0.6 * s, s: 0.07 * s }); }
+      b.add(G.sph, '#1a1020', { x, y: 0.55 * s, z: z + 0.52 * s, sx: 0.12 * s, sy: 0.1 * s, sz: 0.05 * s });
+      b.add(G.box, '#ff8fb8', { x, y: 0.38 * s, z: z + 0.46 * s, sx: 0.42 * s, sy: 0.05 * s, sz: 0.04 * s });
+      for (let k = 0; k < 5; k++) b.add(G.sph, col, { x: x + (k - 2) * 0.17 * s, y: 1.25 * s, z: z + 0.32 * s, s: 0.14 * s }); // florzinhas na testa
+    };
+    [[-4.2, 0.6, '#ff4fa3', 1.1], [-2.6, 1.2, '#3ab8ff', 0.8], [2.8, 1.1, '#9b4dff', 0.9], [4.3, 0.5, '#ffd34d', 1.15]].forEach(([x, z, c, k]) => skull(x, z, c, k));
+    for (let i = 0; i < 26; i++) { // cempasúchil
+      const x = -6 + (i % 13) * 1.0 + rand(-0.2, 0.2), z = (i < 13 ? -0.6 : 2.0) + rand(-0.3, 0.3);
+      b.add(G.cylLo, '#2f7d3a', { x, y: 0.25, z, sx: 0.05, sy: 0.5, sz: 0.05 });
+      for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; b.add(G.sph, k % 2 ? '#ff8a00' : '#ffa62a', { x: x + Math.cos(a) * 0.14, y: 0.55, z: z + Math.sin(a) * 0.14, s: 0.2 }); }
+      b.add(G.sph, '#ff7000', { x, y: 0.62, z, s: 0.2 });
+    }
+    P.viva = b.build(); P.viva.position.set(0, -12, -7.5);
+    // papel picado colorido pendurado (desce do teto)
+    const pc = ['#ff4fa3', '#ff8a00', '#9b4dff', '#ffd34d', '#3ab8ff', '#2bd47a'];
+    const picTex = canvasTex(128, 128, (c, w, h) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h * 0.82); c.beginPath(); for (let i = 0; i <= 8; i++) c.lineTo(i * w / 8, h * (i % 2 ? 1 : 0.82)); c.lineTo(w, 0); c.lineTo(0, 0); c.fill(); c.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { c.beginPath(); c.arc(22 + i * 28, 22 + j * 26, 7, 0, 7); c.fill(); } c.beginPath(); c.moveTo(64, 30); c.lineTo(80, 60); c.lineTo(48, 60); c.fill(); });
+    this.picado = new THREE.Group();
+    const picGeo = new THREE.PlaneGeometry(1.1, 1.1);
+    for (let row = 0; row < 3; row++) for (let i = 0; i < 18; i++) {
+      const m = new THREE.Mesh(picGeo, new THREE.MeshBasicMaterial({ map: picTex, color: pc[(i + row) % 6], transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+      const x = -16 + i * 1.9, t = i / 17;
+      m.position.set(x, 11.6 - Math.sin(t * Math.PI) * 0.9, -17 + row * 5.5); m.userData.ph = i * 0.7 + row; this.picado.add(m);
+    }
+    this.picado.position.y = 14; this.scene.add(this.picado);
     for (const k in P) this.scene.add(P[k]);
     return P;
   }
@@ -217,18 +262,19 @@ export class ShowScene {
     b = new Builder(); b.add(G.box, '#111', { y: 0.05, sx: 0.5, sy: 0.12, sz: 0.06 }); h.rock = b.build(); // óculos escuros
     b = new Builder(); b.add(G.cone, '#d9232e', { y: 0.3, sx: 0.55, sy: 0.6, sz: 0.55, rx: -0.4 }); b.add(new THREE.TorusGeometry(0.28, 0.07, 6, 14), '#fff', { y: 0.02, rx: Math.PI / 2 }); b.add(G.sph, '#fff', { y: 0.55, z: -0.25, s: 0.14 });
     h.final = b.build(); h.natal = h.final;
-    for (const k of ['piratas', 'pop', 'final']) { h[k].position.set(0, 0.82, 0); h[k].visible = false; this.grump.head.add(h[k]); }
+    b = new Builder(); for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; b.add(G.sph, i % 2 ? '#ff8a00' : '#ffb020', { x: Math.cos(a) * 0.36, z: Math.sin(a) * 0.36, s: 0.2 }); } h.viva = b.build(); // coroa de cempasúchil
+    for (const k of ['piratas', 'pop', 'final', 'viva']) { h[k].position.set(0, 0.82, 0); h[k].visible = false; this.grump.head.add(h[k]); }
     h.rock.position.set(0, 0.38, 0.33); h.rock.visible = false; this.grump.head.add(h.rock);
     return h;
   }
   setTheme(th) {
     this.theme = th;
-    for (const k of ['piratas', 'pop', 'rock', 'final']) this.grumpHats[k].visible = k === th || (th === 'natal' && k === 'final');
+    for (const k of ['piratas', 'pop', 'rock', 'final', 'viva']) this.grumpHats[k].visible = k === th || (th === 'natal' && k === 'final');
     this.propTarget = th;
-    this.sec = SECTIONS.find(s => s.theme === th);
+    this.sec = SECTIONS.find(s => s.theme === th) || OPENING; // abertura de Natal (antes do medley)
     this.spots.forEach((sp, i) => { sp.m.material.color.set(this.sec.colors[i % this.sec.colors.length]); sp.pool.material.color.set(this.sec.colors[i % this.sec.colors.length]); });
     this.confetti.colors = this.sec.colors.concat(['#ffffff']);
-    this.formation = { natal: { R: 5, dir: 1, speed: 0.35, wobble: 0 }, piratas: { R: 4.2, dir: -1, speed: 0.45, wobble: 1.2 }, pop: { R: 3.6, dir: 1, speed: 0.6, wobble: 0.4 }, rock: { R: 5.5, dir: -1, speed: 0.7, wobble: 1.8 }, final: { R: 4.8, dir: 1, speed: 0.4, wobble: 0.6 } }[th];
+    this.formation = { natal: { R: 5, dir: 1, speed: 0.35, wobble: 0 }, piratas: { R: 4.2, dir: -1, speed: 0.45, wobble: 1.2 }, pop: { R: 3.6, dir: 1, speed: 0.6, wobble: 0.4 }, rock: { R: 5.5, dir: -1, speed: 0.7, wobble: 1.8 }, viva: { R: 4.6, dir: 1, speed: 0.5, wobble: 1.0 }, final: { R: 4.8, dir: 1, speed: 0.4, wobble: 0.6 } }[th];
   }
 
   // ---------- Roteiro ----------
@@ -267,7 +313,7 @@ export class ShowScene {
     await wait(2400);
     say(this.grump.head, 'Eu? Num show de Natal? Hmpf… só hoje.', { cls: 'grump', dur: 2.6, offY: 1.4 });
     await wait(1800);
-    await dialog('Como jogar', 'Toque (ou aperte Espaço) quando cada ícone chegar no círculo! Cada acerto vira um giro ou salto da equipe — e a Maria grava tudo! 🎥', ['Começar! ▶']);
+    await dialog('Como jogar', 'Agora são DUAS faixas, no ritmo da música! Quando o ícone chegar no círculo, toque do lado ESQUERDO ou DIREITO da tela (no teclado: ← / → ou A / D). Quando vierem dois juntos, toque com os dois dedos! Cada acerto vira um giro ou salto da equipe — e a Maria grava tudo! 🎥', ['Começar! ▶']);
     hideDialog();
     await this.rhythm();
     await this.finale();
@@ -290,12 +336,26 @@ export class ShowScene {
     this.rctx = cv.getContext('2d');
     this.resizeRhythm();
     const lead = 1.7;
+    // garante que as músicas já estão carregadas (normalmente já vieram durante a fila)
+    const tracks = await Promise.all(SECTIONS.map(sec => sec.track ? Promise.race([loadTrack(sec.track), wait(9000).then(() => null)]) : null));
     const now = audioTime();
-    let S = now + 1.2;
+    let S = now + 1.4;
     const notes = [], plan = [];
-    for (const sec of SECTIONS) {
+    for (let si = 0; si < SECTIONS.length; si++) {
+      const sec = SECTIONS[si], tr = tracks[si];
+      if (tr) { // bloco com mp3: notas do mapa de batidas, no tempo do áudio
+        const seg = tr.map.trecho, dur = seg.fim - seg.inicio;
+        plan.push({ sec, start: S, end: S + dur, track: tr, from: seg.inicio, dur, fadeIn: seg.fadeEntrada, fadeOut: seg.fadeSaida, spb: tr.map.periodoBatida, beat0: tr.map.batidas[0] - seg.inicio });
+        for (const n of tr.map.notas) {
+          const lane = n.lado ?? (n.forte ? 0 : 1), time = S + (n.t - seg.inicio);
+          notes.push({ time, lane, icon: lane ? sec.icon2 : sec.icon, judged: false, sec, strong: n.forte });
+          if (n.dupla) notes.push({ time, lane: 1 - lane, icon: lane ? sec.icon : sec.icon2, judged: false, sec, strong: true });
+        }
+        S += dur - BLOCK_OVERLAP;
+        continue;
+      }
       const song = SONG_INFO[sec.song], spb = 60 / song.bpm, beats = sec.bars * song.bar;
-      plan.push({ sec, start: S, end: S + beats * spb });
+      plan.push({ sec, start: S, end: S + beats * spb, spb, beat0: 0 });
       let last = -9;
       for (const n of song.notes) {
         if (n.t >= beats - 0.01) break;
@@ -303,11 +363,14 @@ export class ShowScene {
         const gap = song.bar === 3 ? 3 : 2;
         if (!on || n.t - last < gap - 0.01 || n.t < (song.bar === 3 ? 3 : 2)) continue;
         last = n.t;
-        notes.push({ time: S + n.t * spb, icon: sec.icon, judged: false, sec });
+        const k = notes.length, lane = (k % 4 === 3) ? 0 : (Math.floor(n.t / song.bar) % 2); // música gerada: alterna por compasso
+        notes.push({ time: S + n.t * spb, lane, icon: lane ? sec.icon2 : sec.icon, judged: false, sec });
       }
       S += beats * spb;
     }
-    this.rh = { notes, plan, lead, idx: 0, perfect: 0, good: 0, miss: 0, combo: 0, best: 0, fb: [], pulse: 0, secIdx: -1, end: S };
+    notes.sort((a, b) => a.time - b.time);
+    this.rh = { notes, plan, lead, idx: 0, perfect: 0, good: 0, miss: 0, combo: 0, best: 0, fb: [], pulse: [0, 0], secIdx: -1, end: plan[plan.length - 1].end };
+    window.__rh = this.rh; // para testes
     addEventListener('pointerdown', this.onTap); addEventListener('keydown', this.onKey);
     // toca o medley seção a seção
     await new Promise(res => { this.rh.done = res; });
@@ -324,21 +387,28 @@ export class ShowScene {
     await wait(3800);
   }
   resizeRhythm() { const cv = $('rhythm'); const d = Math.min(devicePixelRatio, 2); cv.width = innerWidth * d; cv.height = innerHeight * d; this.rd = d; }
-  onKey(e) { if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowUp' || e.key.toLowerCase() === 'w') { e.preventDefault(); this.judge(); } }
-  onTap(e) { if (e.target.closest && e.target.closest('button')) return; this.judge(); }
-  judge() {
+  onKey(e) {
+    if (e.repeat) return;
+    const k = e.key.toLowerCase();
+    const lane = (k === 'arrowleft' || k === 'a' || k === 'f') ? 0 : (k === 'arrowright' || k === 'd' || k === 'j' || k === 'l') ? 1 : (k === ' ' || k === 'enter' || k === 'arrowup' || k === 'w') ? -1 : null;
+    if (lane === null) return;
+    e.preventDefault(); this.judge(lane);
+  }
+  onTap(e) { if (e.target.closest && e.target.closest('button')) return; this.judge(e.clientX < innerWidth / 2 ? 0 : 1); } // cada dedo conta (multi-toque)
+  songNow() { return audioTime() - outputLatency() - RHYTHM_OFFSET; }
+  judge(lane = -1) { // lane -1 = qualquer faixa (Espaço/Enter)
     const r = this.rh; if (!r) return;
-    const t = audioTime();
+    const t = this.songNow();
     let best = null, bd = 9;
-    for (const n of r.notes) { if (n.judged) continue; const d = Math.abs(n.time - t); if (d < bd) { bd = d; best = n; } if (n.time - t > 0.5) break; }
+    for (const n of r.notes) { if (n.judged || (lane >= 0 && n.lane !== lane)) continue; const d = Math.abs(n.time - t); if (d < bd) { bd = d; best = n; } if (n.time - t > 0.5) break; }
     if (!best || bd > 0.2) return;
     best.judged = true;
     const perfect = bd <= 0.085;
     if (perfect) r.perfect++; else r.good++;
     r.combo++; r.best = Math.max(r.best, r.combo);
-    r.fb.push({ txt: perfect ? 'PERFEITO!' : 'BOA!', col: perfect ? '#ffd34d' : '#7dffb0', t: 0 });
+    r.fb.push({ txt: perfect ? 'PERFEITO!' : 'BOA!', col: perfect ? '#ffd34d' : '#7dffb0', t: 0, lane: best.lane });
     sfx.hit(perfect);
-    r.pulse = 1;
+    r.pulse[best.lane] = 1;
     this.teamMove(perfect);
   }
   teamMove(perfect) {
@@ -358,17 +428,18 @@ export class ShowScene {
   }
   updateRhythm(dt) {
     const r = this.rh; if (!r) return;
-    const t = audioTime();
-    // seções e músicas
+    const t = this.songNow(), at = audioTime();
+    // seções e músicas (agendadas no relógio do AudioContext)
     const nextIdx = r.plan.findIndex(p => t < p.end);
     for (let i = 0; i < r.plan.length; i++) {
       const p = r.plan[i];
-      if (!p.started && t >= p.start - 0.35) {
+      if (!p.started && at >= p.start - 0.35) {
         p.started = true;
-        playSong(p.sec.song, { at: Math.max(0, p.start - audioTime() - 0.12), fade: 0.15 });
+        if (p.track) { stopSong(0.8); playTrack(p.track, Math.max(p.start, at + 0.02), p.from + Math.max(0, at + 0.02 - p.start), p.dur - Math.max(0, at + 0.02 - p.start), { fadeIn: p.fadeIn, fadeOut: p.fadeOut }); }
+        else playSong(p.sec.song, { at: Math.max(0, p.start - audioTime() - 0.12), fade: 0.15 });
       }
     }
-    const cur = r.plan.findIndex(p => t >= p.start && t < p.end);
+    let cur = -1; for (let i = 0; i < r.plan.length; i++) if (t >= r.plan[i].start - (i ? BLOCK_OVERLAP * 0.5 : 0)) cur = i; // troca o cenário no meio da transição
     if (cur >= 0 && cur !== r.secIdx) {
       r.secIdx = cur; const sec = r.plan[cur].sec;
       this.setTheme(sec.theme);
@@ -376,27 +447,34 @@ export class ShowScene {
       sfx.cymbal();
       if (sec.theme === 'final') this.confetti.rain(new THREE.Vector3(), 12, 10, 120);
     }
-    if (t > r.end + 0.4) { stopSong(1.2); r.done(); return; }
+    if (t > r.end + 0.4) { stopSong(1.2); stopTracks(1); r.done(); return; }
     // notas perdidas
     for (const n of r.notes) {
       if (n.judged) continue;
-      if (t - n.time > 0.2) { n.judged = true; n.missed = true; r.miss++; r.combo = 0; r.fb.push({ txt: 'Ops!', col: '#ff8a8a', t: 0 }); }
+      if (t - n.time > 0.2) { n.judged = true; n.missed = true; r.miss++; r.combo = 0; r.fb.push({ txt: 'Ops!', col: '#ff8a8a', t: 0, lane: n.lane }); }
       if (n.time - t > 0.3) break;
     }
     // desenho
     const c = this.rctx, d = this.rd, W = innerWidth, H = innerHeight;
     c.setTransform(d, 0, 0, d, 0, 0);
     c.clearRect(0, 0, W, H);
-    const cx = W / 2, ty = H - Math.max(96, H * 0.15), sy = Math.max(110, H * 0.3), R = Math.min(34, W * 0.075);
-    r.pulse = Math.max(0, r.pulse - dt * 4);
-    // trilho
-    c.fillStyle = 'rgba(10,8,30,0.45)'; roundRect(c, cx - R - 12, sy - R - 10, (R + 12) * 2, ty - sy + R * 2 + 20, R + 12); c.fill();
-    c.strokeStyle = 'rgba(255,255,255,0.25)'; c.lineWidth = 2; c.stroke();
-    // alvo
-    const beatP = (() => { const p = r.plan[Math.max(0, cur)]; const song = SONG_INFO[p.sec.song]; const spb = 60 / song.bpm; return 1 - ((t - p.start) / spb % 1 + 1) % 1; })();
-    c.lineWidth = 5 + r.pulse * 6; c.strokeStyle = `rgba(255,255,255,${0.7 + r.pulse * 0.3})`;
-    c.beginPath(); c.arc(cx, ty, R + 4 + beatP * 3 + r.pulse * 8, 0, Math.PI * 2); c.stroke();
-    c.fillStyle = `rgba(255,79,163,${0.25 + r.pulse * 0.4})`; c.fill();
+    const ty = H - Math.max(96, H * 0.15), sy = Math.max(110, H * 0.3), R = Math.min(34, W * 0.075);
+    const gapX = Math.min(R * 2.7 + 18, W * 0.2), LX = [W / 2 - gapX, W / 2 + gapX], cx = W / 2;
+    const secNow = r.plan[Math.max(0, cur)].sec, laneCol = [secNow.colors[0], secNow.colors[1]];
+    const beatP = (() => { const p = r.plan[Math.max(0, cur)]; return 1 - ((t - p.start - p.beat0) / p.spb % 1 + 1) % 1; })(); // pulsa na batida da música
+    for (let L = 0; L < 2; L++) {
+      const x = LX[L];
+      r.pulse[L] = Math.max(0, r.pulse[L] - dt * 4);
+      // trilho
+      c.fillStyle = 'rgba(10,8,30,0.3)'; roundRect(c, x - R - 12, sy - R - 10, (R + 12) * 2, ty - sy + R * 2 + 20, R + 12); c.fill();
+      c.strokeStyle = laneCol[L]; c.globalAlpha = 0.45; c.lineWidth = 2; c.stroke(); c.globalAlpha = 1;
+      // alvo
+      c.lineWidth = 5 + r.pulse[L] * 6; c.strokeStyle = `rgba(255,255,255,${0.7 + r.pulse[L] * 0.3})`;
+      c.beginPath(); c.arc(x, ty, R + 4 + beatP * 3 + r.pulse[L] * 8, 0, Math.PI * 2); c.stroke();
+      c.globalAlpha = 0.3 + r.pulse[L] * 0.45; c.fillStyle = laneCol[L]; c.fill(); c.globalAlpha = 1;
+      c.font = '800 15px "Baloo 2", sans-serif'; c.fillStyle = 'rgba(255,255,255,.85)'; c.textAlign = 'center';
+      c.fillText(L ? '▶' : '◀', x, ty + R + 22);
+    }
     // notas
     c.textAlign = 'center'; c.textBaseline = 'middle';
     for (const n of r.notes) {
@@ -407,17 +485,19 @@ export class ShowScene {
       const y = ty - (dtn / r.lead) * (ty - sy);
       const a = n.missed ? Math.max(0, 1 + dtn * 2) : 1;
       c.globalAlpha = a;
-      c.fillStyle = n.missed ? '#555' : '#ffffff'; c.beginPath(); c.arc(cx, y, R, 0, Math.PI * 2); c.fill();
-      c.strokeStyle = n.sec.colors[0]; c.lineWidth = 4; c.stroke();
+      const rr = n.strong ? R * 1.1 : R;
+      const nx = LX[n.lane];
+      c.fillStyle = n.missed ? '#555' : '#ffffff'; c.beginPath(); c.arc(nx, y, rr, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = n.sec.colors[n.lane]; c.lineWidth = 4; c.stroke();
       c.font = `${R * 1.15}px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif`; c.fillStyle = '#000';
-      c.fillText(n.icon, cx, y + 2);
+      c.fillText(n.icon, nx, y + 2);
       c.globalAlpha = 1;
     }
     // feedback
     for (let i = r.fb.length - 1; i >= 0; i--) {
       const f = r.fb[i]; f.t += dt; if (f.t > 0.7) { r.fb.splice(i, 1); continue; }
       c.globalAlpha = 1 - f.t / 0.7; c.font = `800 ${28 + (1 - f.t) * 8}px "Baloo 2", sans-serif`;
-      c.lineWidth = 6; c.strokeStyle = 'rgba(0,0,0,0.6)'; c.strokeText(f.txt, cx + R + 70, ty - 20 - f.t * 50); c.fillStyle = f.col; c.fillText(f.txt, cx + R + 70, ty - 20 - f.t * 50);
+      c.lineWidth = 6; c.strokeStyle = 'rgba(0,0,0,0.6)'; const fx = f.lane ? LX[1] + R + 64 : LX[0] - R - 64; c.strokeText(f.txt, fx, ty - 20 - f.t * 50); c.fillStyle = f.col; c.fillText(f.txt, fx, ty - 20 - f.t * 50);
       c.globalAlpha = 1;
     }
     if (r.combo >= 3) { c.font = '800 22px "Baloo 2", sans-serif'; c.fillStyle = '#ffd34d'; c.lineWidth = 5; c.strokeStyle = 'rgba(0,0,0,.5)'; c.strokeText(`combo x${r.combo}`, cx, sy - R - 24); c.fillText(`combo x${r.combo}`, cx, sy - R - 24); }
@@ -578,7 +658,7 @@ export class ShowScene {
       this.g.goto('menu');
     };
   }
-  exit() { this.dead = true; this.cap?.remove(); clearTimeout(this.greetT); hideDialog(); $('rhythm').classList.add('hidden'); }
+  exit() { stopTracks(0.3); this.dead = true; this.cap?.remove(); clearTimeout(this.greetT); hideDialog(); $('rhythm').classList.add('hidden'); }
   resize() { if (this.rh) this.resizeRhythm(); }
 
   // ---------- Update ----------
@@ -605,6 +685,7 @@ export class ShowScene {
     });
     // props temáticos sobem/descem
     for (const k in this.themeProps) { const p = this.themeProps[k]; const up = this.propTarget === k && this.mode !== 'finale' && this.mode !== 'photo' && this.mode !== 'credits'; p.position.y = damp(p.position.y, up ? 0 : -12, 2.5, dt); p.visible = p.position.y > -11.5; }
+    if (this.picado) { const up = this.propTarget === 'viva' && this.mode !== 'finale' && this.mode !== 'photo' && this.mode !== 'credits'; this.picado.position.y = damp(this.picado.position.y, up ? 0 : 14, 2, dt); this.picado.visible = this.picado.position.y < 13.5; if (this.picado.visible) this.picado.children.forEach(m => { m.rotation.x = Math.sin(t * 2 + m.userData.ph) * 0.25; }); }
     this.disco.position.y = damp(this.disco.position.y, this.propTarget === 'pop' && !this.mode.startsWith('f') ? 10 : 20, 2, dt); this.disco.rotation.y += dt;
     // equipe
     const F = this.formation;

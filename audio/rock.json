@@ -1,0 +1,324 @@
+{
+ "arquivo": "rock.mp3",
+ "duracao": 60,
+ "bpm": 128.01,
+ "periodoBatida": 0.4687,
+ "primeiraBatida": 0.23,
+ "faseTempoForte": 0,
+ "trecho": {
+  "inicio": 22.69,
+  "fim": 56.69,
+  "fadeEntrada": 1.2,
+  "fadeSaida": 1.6
+ },
+ "notas": [
+  {
+   "t": 24.6,
+   "forte": false,
+   "lado": 1
+  },
+  {
+   "t": 25.52,
+   "forte": false,
+   "lado": 0
+  },
+  {
+   "t": 26.43,
+   "forte": false,
+   "lado": 1
+  },
+  {
+   "t": 27.39,
+   "forte": false,
+   "lado": 1
+  },
+  {
+   "t": 28.33,
+   "forte": false,
+   "lado": 1
+  },
+  {
+   "t": 29.25,
+   "forte": false,
+   "lado": 0
+  },
+  {
+   "t": 30.24,
+   "forte": true,
+   "lado": 1
+  },
+  {
+   "t": 31.16,
+   "forte": false,
+   "lado": 1
+  },
+  {
+   "t": 32.11,
+   "forte": true,
+   "lado": 0
+  },
+  {
+   "t": 32.58,
+   "forte": false,
+   "lado": 1,
+   "refrao": true
+  },
+  {
+   "t": 33.05,
+   "forte": false,
+   "lado": 0
+  },
+  {
+   "t": 33.52,
+   "forte": false,
+   "lado": 1,
+   "refrao": true
+  },
+  {
+   "t": 33.98,
+   "forte": true,
+   "lado": 0
+  },
+  {
+   "t": 34.45,
+   "forte": false,
+   "lado": 0,
+   "refrao": true
+  },
+  {
+   "t": 34.92,
+   "forte": false,
+   "lado": 1
+  },
+  {
+   "t": 35.86,
+   "forte": true,
+   "lado": 1
+  },
+  {
+   "t": 36.8,
+   "forte": false,
+   "lado": 0
+  },
+  {
+   "t": 37.27,
+   "forte": false,
+   "lado": 0
+  },
+  {
+   "t": 37.74,
+   "forte": true,
+   "lado": 0,
+   "dupla": true
+  },
+  {
+   "t": 38.67,
+   "forte": false,
+   "lado": 1
+  },
+  {
+   "t": 39.6,
+   "forte": true,
+   "lado": 1
+  },
+  {
+   "t": 40.07,
+   "forte": false,
+   "lado": 0,
+   "refrao": true
+  },
+  {
+   "t": 40.54,
+   "forte": false,
+   "lado": 1
+  },
+  {
+   "t": 41.01,
+   "forte": false,
+   "lado": 1,
+   "refrao": true
+  },
+  {
+   "t": 41.94,
+   "forte": false,
+   "lado": 0,
+   "refrao": true
+  },
+  {
+   "t": 42.4,
+   "forte": false,
+   "lado": 1,
+   "refrao": true
+  },
+  {
+   "t": 42.87,
+   "forte": false,
+   "lado": 1,
+   "refrao": true
+  },
+  {
+   "t": 43.33,
+   "forte": true,
+   "lado": 1,
+   "dupla": true
+  },
+  {
+   "t": 43.8,
+   "forte": false,
+   "lado": 0
+  },
+  {
+   "t": 44.27,
+   "forte": false,
+   "lado": 1,
+   "refrao": true
+  },
+  {
+   "t": 44.73,
+   "forte": false,
+   "lado": 0,
+   "refrao": true
+  },
+  {
+   "t": 45.21,
+   "forte": true,
+   "lado": 0
+  },
+  {
+   "t": 45.69,
+   "forte": false,
+   "lado": 0,
+   "refrao": true
+  },
+  {
+   "t": 46.16,
+   "forte": false,
+   "lado": 1
+  },
+  {
+   "t": 46.63,
+   "forte": false,
+   "lado": 0,
+   "refrao": true
+  },
+  {
+   "t": 47.08,
+   "forte": true,
+   "lado": 0
+  },
+  {
+   "t": 48.96,
+   "forte": true,
+   "lado": 1
+  },
+  {
+   "t": 50.36,
+   "forte": false,
+   "lado": 1,
+   "refrao": true
+  },
+  {
+   "t": 50.83,
+   "forte": true,
+   "lado": 0
+  },
+  {
+   "t": 52.71,
+   "forte": true,
+   "lado": 1
+  },
+  {
+   "t": 53.63,
+   "forte": false,
+   "lado": 1
+  },
+  {
+   "t": 54.57,
+   "forte": true,
+   "lado": 0,
+   "dupla": true
+  }
+ ],
+ "batidas": [
+  22.69,
+  23.21,
+  23.68,
+  24.12,
+  24.6,
+  25.06,
+  25.52,
+  25.98,
+  26.43,
+  26.96,
+  27.39,
+  27.86,
+  28.33,
+  28.77,
+  29.25,
+  29.74,
+  30.24,
+  30.7,
+  31.16,
+  31.64,
+  32.11,
+  32.58,
+  33.05,
+  33.52,
+  33.98,
+  34.45,
+  34.92,
+  35.39,
+  35.86,
+  36.33,
+  36.8,
+  37.27,
+  37.74,
+  38.2,
+  38.67,
+  39.14,
+  39.6,
+  40.07,
+  40.54,
+  41.01,
+  41.48,
+  41.94,
+  42.4,
+  42.87,
+  43.33,
+  43.8,
+  44.27,
+  44.73,
+  45.21,
+  45.69,
+  46.16,
+  46.63,
+  47.08,
+  47.57,
+  48.03,
+  48.49,
+  48.96,
+  49.42,
+  49.9,
+  50.36,
+  50.83,
+  51.3,
+  51.77,
+  52.24,
+  52.71,
+  53.17,
+  53.63,
+  54.1,
+  54.57,
+  55.05,
+  55.5,
+  55.98,
+  56.43
+ ],
+ "analise": {
+  "metodo": "fluxo espectral (graves+total+agudos) no navegador, BPM por autocorrelação, fase por pente, tempo forte pelos graves",
+  "desvioMedianoMs": 0,
+  "desvioP90Ms": 0,
+  "contrasteNaBatida": 12.51,
+  "faixas": "lado 0 = esquerda (ataque de grave domina: bumbo/baixo), lado 1 = direita (ataque agudo: caixa/prato/voz); dividido pela mediana da razão grave/agudo; dupla = as duas faixas juntas nos tempos fortes mais intensos do refrão; refrao = batida extra nos trechos mais altos"
+ }
+}
