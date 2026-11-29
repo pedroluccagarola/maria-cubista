@@ -1,10 +1,11 @@
 // A jornada: Saboó → Gonzaga → Canal 4 → Praiamar → Rebouças (runner de 3 faixas, com fim).
 import * as THREE from '../lib/three.module.min.js';
-import { Builder, G, mulberry, rand, randi, pick, clamp, damp, lerp, glowSprite, VC_GLOW_TWINKLE, IS_MOBILE, fmt, mat, blobShadow } from './util.js';
-import { buildMaria, Grump, Dog, Kid } from './characters.js';
+import { Builder, G, mulberry, rand, randi, pick, clamp, damp, lerp, glowSprite, VC_GLOW_TWINKLE, IS_MOBILE, fmt, mat, blobShadow, setupShadow, castAll, QUALITY } from './util.js';
+import { buildMaria, buildFefe, buildPerson, Grump, Dog, Kid } from './characters.js';
+import { THEMES as CT, SPECIAL as CS, buildReboucasComplex, RB, tickWater } from './cidade.js';
 import { CHUNK, THEMES, SPECIAL, HEART, STARG, PLAY, TRI, giftMesh, garlandMesh, xmasTree, roundTree, kiosk, buildReboucas, car, ship } from './props.js';
 import { playSong, stopSong, sfx } from './audio.js';
-import { $, say, popText, toast, setFollowers, showHUD, setPlace, setRoute, setRecTime, setPowerups, card, fadeTo, wait, cine, show } from './ui.js';
+import { $, say, faceCard, popText, toast, setFollowers, showHUD, setPlace, setRoute, setRecTime, setPowerups, card, fadeTo, wait, cine, show } from './ui.js';
 import { Confetti, Sparks, DizzyStars, shake } from './fx.js';
 
 const LANE = 2.2;
@@ -22,111 +23,121 @@ let grumpLineIdx = 0;
 export const nextGrumpLine = () => GRUMP_LINES[grumpLineIdx++ % GRUMP_LINES.length];
 
 const SKIES = [
-  { top: '#5ea8ff', mid: '#ffd9a0', bot: '#ffb36b', fog: '#ffd2a0', hemi: ['#fff3e0', '#6a5a4a', 1.55], sun: ['#ffe6c0', 2.1], disc: '#fff1b0', sea: '#3a9ec0', stars: 0, glow: 0.75 },
-  { top: '#4f6fd0', mid: '#ff9f8a', bot: '#ff7a45', fog: '#f7a07c', hemi: ['#ffe3d3', '#5a4060', 1.45], sun: ['#ffbc8a', 1.8], disc: '#ffd27a', sea: '#3a7fb0', stars: 0.1, glow: 0.85 },
-  { top: '#363c96', mid: '#d46aa6', bot: '#ff9c7a', fog: '#c27aa6', hemi: ['#f3d6ff', '#40305a', 1.3], sun: ['#ffb0cc', 1.35], disc: '#ffb3a0', sea: '#36609a', stars: 0.45, glow: 1 },
-  { top: '#121848', mid: '#463a8a', bot: '#a8609a', fog: '#54488a', hemi: ['#c6ccff', '#2a2050', 1.15], sun: ['#b8c0ff', 0.95], disc: '#fff7e0', sea: '#253c78', stars: 0.9, glow: 1.15, moon: true },
-  { top: '#0a0f30', mid: '#1f2a6a', bot: '#4c4c9c', fog: '#2f3572', hemi: ['#b6c4ff', '#202040', 1.05], sun: ['#a8b4ff', 0.9], disc: '#fffbe8', sea: '#1d3266', stars: 1, glow: 1.2, moon: true },
+  { top: '#5ea8ff', mid: '#ffd9a0', bot: '#ffb36b', fog: '#ffd2a0', hemi: ['#fff3e0', '#6a5a4a', 1.55], sun: ['#ffe6c0', 2.1], disc: '#fff1b0', sea: '#3a9ec0', stars: 0, glow: 0.75, cloud: '#fff4ea', cloudE: '#5a4a40' },
+  { top: '#4f6fd0', mid: '#ff9f8a', bot: '#ff7a45', fog: '#f7a07c', hemi: ['#ffe3d3', '#5a4060', 1.45], sun: ['#ffbc8a', 1.8], disc: '#ffd27a', sea: '#3a7fb0', stars: 0.1, glow: 0.85, cloud: '#ffd9c8', cloudE: '#704a48' },
+  { top: '#363c96', mid: '#d46aa6', bot: '#ff9c7a', fog: '#c27aa6', hemi: ['#f3d6ff', '#40305a', 1.3], sun: ['#ffb0cc', 1.35], disc: '#ffb3a0', sea: '#36609a', stars: 0.45, glow: 1, cloud: '#e9b6d8', cloudE: '#5a3a64' },
+  { top: '#121848', mid: '#463a8a', bot: '#a8609a', fog: '#54488a', hemi: ['#c6ccff', '#2a2050', 1.15], sun: ['#b8c0ff', 0.95], disc: '#fff7e0', sea: '#253c78', stars: 0.9, glow: 1.15, moon: true, cloud: '#7a7cb8', cloudE: '#2a2a58' },
+  { top: '#0a0f30', mid: '#1f2a6a', bot: '#4c4c9c', fog: '#2f3572', hemi: ['#b6c4ff', '#202040', 1.05], sun: ['#a8b4ff', 0.9], disc: '#fffbe8', sea: '#1d3266', stars: 1, glow: 1.2, moon: true, cloud: '#5a6098', cloudE: '#1c2048' },
 ];
 
 const TRECHOS = [
   {
     title: 'Saindo de casa!', step: 'Trecho 1 de 5 · Saboó → Gonzaga', song: 'jingle', speed: [11.5, 13.5], diff: 0.5, route: [0, 1],
-    fact: 'A Maria mora no <b>Saboó</b>, pertinho do <b>Porto de Santos</b>, o maior da América Latina. Pela <b>Av. Martins Fontes</b> dá pra ver guindastes e navios, e o <b>Monte Serrat</b> lá no alto!',
-    chunks: ['casa', 'porto', 'porto', 'serrat', 'porto', 'porto', 'porto', 'anacosta', 'avenida', 'avenida', 'avenida', 'avenida', 'gonzagaSign'],
+    fact: 'A Maria mora no <b>Saboó</b>, bairro entre os <b>morros</b> e o <b>Porto de Santos</b>, o maior da América Latina. Pela <b>Av. Martins Fontes</b> dá pra ver armazéns, guindastes e navios!',
+    chunks: ['casa', 'saboo', 'serrat', 'saboo', 'martinsSign', 'martins', 'martins', 'martins', 'anacostaIn', 'avenida', 'avenida', 'gonzagaSign'],
     fill: 'avenida',
     events: [
       { d: 0, type: 'place', name: 'Saboó · R. Flamínio Levy, 333' },
-      { d: 14, type: 'duda', x: 4.4 },
-      { d: 60, type: 'place', name: 'Av. Martins Fontes' },
-      { d: 110, type: 'clip', name: 'Navios e guindastes do porto', bonus: 250 },
-      { d: 150, type: 'bonde' },
-      { d: 168, type: 'clip', name: 'Bondinho turístico', bonus: 250 },
-      { d: 180, type: 'grumpThrow', side: -1, n: 3 },
-      { d: 132, type: 'clip', name: 'Monte Serrat ao fundo', bonus: 200, at: 140 },
-      { d: 285, type: 'place', name: 'Av. Ana Costa' },
-      { d: 300, type: 'vlt' },
-      { d: 330, type: 'clip', name: 'O VLT passando', bonus: 250 },
+      { d: 26, type: 'duda', x: 4.4 },
+      { d: 95, type: 'clip', name: 'Monte Serrat ao fundo', bonus: 200 },
+      { d: 150, type: 'place', name: 'Av. Martins Fontes' },
+      { d: 175, type: 'clip', name: 'Armazéns e guindastes do porto', bonus: 250 },
+      { d: 200, type: 'bonde' },
+      { d: 222, type: 'clip', name: 'Bondinho turístico', bonus: 250 },
+      { d: 250, type: 'grumpThrow', side: -1, n: 3 },
+      { d: 315, type: 'place', name: 'Av. Ana Costa' },
+      { d: 330, type: 'vlt' },
+      { d: 352, type: 'clip', name: 'O VLT passando', bonus: 250 },
       { d: 420, type: 'grumpHide', side: 1, cover: 'poste' },
     ],
   },
   {
     title: 'Chegando no Gonzaga!', step: 'Trecho 2 de 5 · Gonzaga', song: 'deck', speed: [12.5, 14], diff: 0.62, route: [1, 1.5],
-    fact: 'Todo fim de ano a <b>Praça da Independência</b>, no Gonzaga, ganha a <b>casinha do Papai Noel</b>, e a cidade se enche com mais de <b>2 milhões de luzinhas</b> de Natal!',
-    chunks: ['gonzagaSign', 'gonzaga', 'gonzaga', 'gonzaga', 'praca', 'gonzaga', 'gonzaga', 'gonzaga', 'vilinha', 'orla', 'orla', 'orla', 'orla', 'orla'],
+    fact: 'O <b>Gonzaga</b> é o coração do comércio de Santos. Todo fim de ano a <b>Praça da Independência</b> ganha a <b>casinha do Papai Noel</b>, e a cidade se enche com mais de <b>2 milhões de luzinhas</b>!',
+    chunks: ['gonzagaSign', 'comercio', 'comercio', 'comercio', 'praca', 'comercio', 'comercio', 'comercio', 'comercio', 'vilinha', 'orlaGonzaga', 'orla'],
     fill: 'orla',
     events: [
-      { d: 0, type: 'place', name: 'Gonzaga · Av. Ana Costa' },
-      { d: 95, type: 'grumpHide', side: -1, cover: 'arvore' },
+      { d: 0, type: 'place', name: 'Gonzaga · comércio' },
+      { d: 70, type: 'clip', name: 'Calçadão do Gonzaga', bonus: 200 },
+      { d: 110, type: 'grumpHide', side: -1, cover: 'arvore' },
       { d: 150, type: 'place', name: 'Praça da Independência' },
-      { d: 172, type: 'clip', name: 'Praça da Independência', bonus: 300 },
-      { d: 186, type: 'clip', name: 'Casinha do Papai Noel', bonus: 300 },
-      { d: 270, type: 'grumpHide', side: 1, cover: 'poste' },
-      { d: 325, type: 'place', name: 'Orla do Gonzaga' },
-      { d: 340, type: 'clip', name: 'Vilinha de Natal na orla', bonus: 300 },
-      { d: 440, type: 'grumpThrow', side: 1, n: 4 },
+      { d: 165, type: 'clip', name: 'Praça da Independência', bonus: 300 },
+      { d: 178, type: 'clip', name: 'Casinha do Papai Noel', bonus: 300 },
+      { d: 275, type: 'grumpHide', side: 1, cover: 'poste' },
+      { d: 345, type: 'place', name: 'Orla do Gonzaga' },
+      { d: 362, type: 'clip', name: 'Vilinha de Natal na orla', bonus: 300 },
+      { d: 395, type: 'grumpThrow', side: 1, n: 3 },
     ],
   },
   {
-    title: 'Pela orla até o Canal 4!', step: 'Trecho 3 de 5 · Orla → Canal 4', song: 'jingle', speed: [13, 14.5], diff: 0.72, route: [1.5, 2],
-    fact: 'O <b>jardim da orla de Santos</b> tem 5,3 km e está no <b>Guinness</b> como o maior jardim de praia do mundo! E repara nos <b>prédios tortinhos</b> da orla.',
-    chunks: ['orla', 'orla', 'orla', 'canal3', 'orla', 'orla', 'tortos', 'tortos', 'noelPraia', 'orla', 'orla', 'orla', 'orla', 'canal4', 'orla'],
-    fill: 'orla',
+    title: 'Pelo Canal 4!', step: 'Trecho 3 de 5 · Boqueirão → Canal 4', song: 'jingle', speed: [13, 14.5], diff: 0.72, route: [1.5, 2],
+    fact: 'Os <b>canais de Santos</b> foram projetados por <b>Saturnino de Brito</b> e cortam a cidade da praia até o porto. O <b>Canal 4</b> corre no meio da <b>Av. Siqueira Campos</b>, com muretas e pontinhas!',
+    chunks: ['orla', 'canal3', 'tortos', 'noelPraia', 'canal4Entrada', 'canalAv', 'canalPonte', 'canalAv', 'canalAv', 'canalPonte', 'canalAv', 'canalAv', 'canalPonte'],
+    fill: 'canalAv',
     events: [
       { d: 0, type: 'place', name: 'Orla · Boqueirão' },
+      { d: 45, type: 'clip', name: 'Canal 3 e suas muretas', bonus: 250 },
       { d: 70, type: 'dog', side: 1 },
-      { d: 120, type: 'clip', name: 'Pôr do sol na praia', bonus: 250 },
-      { d: 140, type: 'clip', name: 'Canal 3 e suas muretas', bonus: 250 },
-      { d: 235, type: 'clip', name: 'Prédios tortos da orla', bonus: 350 },
-      { d: 300, type: 'grumpHide', side: 1, cover: 'quiosque' },
-      { d: 335, type: 'noel' },
-      { d: 345, type: 'clip', name: 'Papai Noel de bermuda!', bonus: 400 },
-      { d: 430, type: 'grumpThrow', side: -1, n: 4 },
-      { d: 505, type: 'dog', side: 1 },
-      { d: 530, type: 'place', name: 'Canal 4 · Av. Siqueira Campos' },
-      { d: 540, type: 'clip', name: 'Ponte do Canal 4', bonus: 300 },
+      { d: 90, type: 'clip', name: 'Prédios tortos da orla', bonus: 350 },
+      { d: 118, type: 'noel' },
+      { d: 128, type: 'clip', name: 'Papai Noel de bermuda!', bonus: 400 },
+      { d: 152, type: 'place', name: 'Canal 4 · Av. Siqueira Campos' },
+      { d: 205, type: 'grumpHide', side: 1, cover: 'arvore' },
+      { d: 240, type: 'clip', name: 'Ponte do Canal 4', bonus: 300 },
+      { d: 300, type: 'pigeons' },
+      { d: 340, type: 'grumpThrow', side: 1, n: 4 },
+      { d: 400, type: 'clip', name: 'Luzinhas nas pontes do canal', bonus: 300 },
+      { d: 430, type: 'dog', side: 1 },
     ],
   },
   {
     title: 'Rumo ao Praiamar!', step: 'Trecho 4 de 5 · Canal 4 → Praiamar', song: 'deck', speed: [13.5, 15], diff: 0.8, route: [2, 3],
-    fact: 'Os <b>canais de Santos</b> foram projetados pelo engenheiro <b>Saturnino de Brito</b>, e o primeiro ficou pronto em 1907. O <b>Praiamar</b> é o maior shopping da cidade, pertinho da praia da Aparecida!',
-    chunks: ['orla', 'orla', 'orla', 'orla', 'orla', 'orla', 'orla', 'canal5', 'orla', 'orla', 'orla', 'orla', 'orla', 'praiamar', 'orla', 'orla'],
-    fill: 'orla',
+    fact: 'O <b>Praiamar</b> é o maior shopping de Santos, na <b>Aparecida</b>. No Natal ele ganha uma <b>árvore gigante</b> e muita luz na fachada!',
+    chunks: ['canalAv', 'canalPonte', 'canalAv', 'bairroAlto', 'canal5Cross', 'bairroAlto', 'bairroAlto', 'praiamarAprox', 'bairroAlto', 'bairroAlto', 'bairroAlto', 'praiamar', 'bairroAlto'],
+    fill: 'bairroAlto',
     events: [
-      { d: 0, type: 'place', name: 'Orla · Embaré' },
+      { d: 0, type: 'place', name: 'Canal 4 · Embaré' },
       { d: 70, type: 'grumpThrow', side: 1, n: 3 },
-      { d: 170, type: 'dogRun', dur: 150 },
-      { d: 305, type: 'place', name: 'Canal 5 · Aparecida' },
-      { d: 300, type: 'clip', name: 'Canal 5', bonus: 250 },
-      { d: 528, type: 'dog', side: -1 },
-      { d: 535, type: 'place', name: 'Praiamar Shopping' },
-      { d: 545, type: 'clip', name: 'Árvore gigante do Praiamar', bonus: 400 },
-      { d: 585, type: 'grumpHide', side: 1, cover: 'arvore' },
+      { d: 140, type: 'dogRun', dur: 140 },
+      { d: 150, type: 'place', name: 'Canal 5 · Av. Alm. Cochrane' },
+      { d: 165, type: 'clip', name: 'Canal 5', bonus: 250 },
+      { d: 275, type: 'place', name: 'Aparecida' },
+      { d: 330, type: 'pigeons' },
+      { d: 370, type: 'dog', side: -1 },
+      { d: 405, type: 'place', name: 'Praiamar Shopping' },
+      { d: 430, type: 'clip', name: 'Árvore gigante do Praiamar', bonus: 400 },
+      { d: 462, type: 'grumpHide', side: -1, cover: 'arvore' },
     ],
   },
   {
     title: 'Reta final: Rebouças!', step: 'Trecho 5 de 5 · Ponta da Praia → Rebouças', song: 'jingle', speed: [14, 15.5], diff: 0.85, route: [3, 4],
-    fact: 'Na <b>Ponta da Praia</b> os navios passam pertinho da areia, entrando no porto. E logo ali fica o <b>Rebouças</b>, onde a equipe faz o show de Natal!',
-    chunks: ['orla', 'pontaSign', 'ponta', 'ponta', 'ponta', 'pier', 'ponta', 'ponta', 'ponta', 'ponta', 'ponta', 'ponta', 'reboucasFim', 'ponta', 'ponta'],
-    fill: 'ponta',
+    fact: 'Na <b>Ponta da Praia</b> os navios passam pertinho da areia, entrando no porto. Por dentro do bairro, perto da <b>Av. Dino Bueno</b>, fica a praça do <b>Complexo Esportivo Rebouças</b>, onde é o show!',
+    chunks: ['ponta', 'pier', 'ponta', 'pontaSign', 'pontaRes', 'dinoBueno', 'pontaRes', 'pontaRes', 'pontaRes', 'reboucasRua'],
+    fill: 'pontaRes',
     end: true,
     events: [
       { d: 0, type: 'place', name: 'Aparecida → Ponta da Praia' },
-      { d: 30, type: 'ship' },
-      { d: 95, type: 'clip', name: 'Navio gigante entrando no porto', bonus: 400 },
-      { d: 170, type: 'grumpHide', side: 1, cover: 'quiosque' },
-      { d: 205, type: 'place', name: 'Ponte Edgard Perdigão' },
-      { d: 215, type: 'clip', name: 'Luzes da Ponte Edgard Perdigão', bonus: 350 },
-      { d: 300, type: 'grumpThrow', side: -1, n: 4 },
-      { d: 430, type: 'place', name: 'Rebouças!' },
+      { d: 10, type: 'ship' },
+      { d: 30, type: 'place', name: 'Ponte Edgard Perdigão' },
+      { d: 45, type: 'clip', name: 'Luzes da Ponte Edgard Perdigão', bonus: 350 },
+      { d: 75, type: 'clip', name: 'Navio gigante entrando no porto', bonus: 400 },
+      { d: 95, type: 'grumpHide', side: 1, cover: 'quiosque' },
+      { d: 130, type: 'place', name: 'Ponta da Praia · por dentro do bairro' },
+      { d: 190, type: 'place', name: 'Av. Dino Bueno' },
+      { d: 250, type: 'grumpThrow', side: -1, n: 4 },
+      { d: 335, type: 'place', name: 'Praça Eng. José Rebouças' },
     ],
   },
 ];
 // Chunks genéricos por tema
 const GENERIC = {
-  porto: THEMES.porto, avenida: (b, r) => THEMES.avenida(b, r, {}), gonzaga: (b, r) => THEMES.avenida(b, r, { shops: true, arches: r() < 0.6 }),
+  porto: THEMES.porto, avenida: (b, r, g) => { THEMES.avenida(b, r, {}); }, gonzaga: (b, r) => THEMES.avenida(b, r, { shops: true, arches: r() < 0.6 }),
   orla: THEMES.orla, ponta: THEMES.ponta,
+  ...CT,
 };
+const SPECIALS = { ...SPECIAL, ...CS };
+// Ruas paralelas onde passam carros (x das faixas, por tema); sem tráfego = pista de bairro
+const TRAFFIC = { orla: [-9.5, -12.6], ponta: [-9.5, -12.6], avenida: [-13.5, -17.5], gonzaga: [-13.5, -17.5], comercio: [-13.4, -16.8], praca: [-13.5, -17.5], gonzagaSign: [-13.4, -16.8], vilinha: [-9.5, -12.6], orlaGonzaga: [-9.5, -12.6], canal3: [-9.5, -12.6], tortos: [-9.5, -12.6], noelPraia: [-9.5, -12.6], pier: [-9.5, -12.6], canalAv: [-16.4, -19.8], canalPonte: [-16.4, -19.8], canal4Entrada: [-16.4, -19.8], martins: [-9.6, -12.6], martinsSign: [-9.6, -12.6], anacostaIn: [-13.5, -17.5] };
 const VARIANTS = 4;
 
 class Pool {
@@ -143,6 +154,7 @@ export class Journey {
     s.fog = new THREE.Fog('#ffd2a0', 55, 165);
     this.hemi = new THREE.HemisphereLight('#fff', '#666', 1.4); s.add(this.hemi);
     this.sun = new THREE.DirectionalLight('#fff', 2); this.sun.position.set(-6, 10, 4); s.add(this.sun); s.add(this.sun.target);
+    setupShadow(this.sun, 15, 50); // sombra de verdade que acompanha a Maria
     // céu (esfera com degradê)
     const sg = new THREE.SphereGeometry(300, 24, 16);
     sg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(sg.attributes.position.count * 3), 3));
@@ -155,6 +167,16 @@ export class Journey {
     this.sunDisc = new THREE.Mesh(new THREE.CircleGeometry(12, 24), new THREE.MeshBasicMaterial({ color: '#fff', fog: false, depthWrite: false }));
     this.sunGlow = glowSprite('#ffb070', 90, 0.6); this.sunGlow.material.fog = false;
     s.add(this.sunDisc); s.add(this.sunGlow);
+    // nuvens low-poly em volta do horizonte, girando devagar
+    this.clouds = new THREE.Group(); const cb = new Builder();
+    for (let i = 0; i < 18; i++) {
+      const a = i / 18 * Math.PI * 2 + rand(-0.12, 0.12), R = rand(150, 225), y = rand(40, 92), cx = Math.cos(a) * R, cz = Math.sin(a) * R;
+      const n = randi(4, 7), w = rand(10, 16);
+      for (let k = 0; k < n; k++) { const t = k / (n - 1) - 0.5; cb.add(G.ico1, '#ffffff', { x: cx + t * w * 2.6 * -Math.sin(a), y: y + rand(-1, 4) - Math.abs(t) * 5, z: cz + t * w * 2.6 * Math.cos(a), sx: w * rand(1.0, 1.5), sy: w * rand(0.55, 0.8), sz: w * rand(0.9, 1.2) }); }
+    }
+    const cm = cb.build(); this.cloudMat = new THREE.MeshLambertMaterial({ vertexColors: true, fog: false });
+    cm.traverse(c => { if (c.isMesh) { c.material = this.cloudMat; c.renderOrder = -9; } });
+    this.clouds.add(cm); s.add(this.clouds);
     // mar e chão de fundo (seguem a jogadora)
     this.sea = new THREE.Mesh(new THREE.PlaneGeometry(500, 420), new THREE.MeshLambertMaterial({ color: '#3a9ec0' }));
     this.sea.rotation.x = -Math.PI / 2; this.sea.position.set(277, -0.35, 0); s.add(this.sea);
@@ -168,7 +190,20 @@ export class Journey {
     this.dog = new Dog(); s.add(this.dog.root); this.dog.root.visible = false;
     this.duda = new Kid(); s.add(this.duda.root); this.duda.root.visible = false;
     this.noel = this.makeNoel(); s.add(this.noel); this.noel.visible = false;
-    this.confetti = new Confetti(s, 260); this.sparks = new Sparks(s, 240, 0.4);
+    this.fefe = buildFefe(); s.add(this.fefe.root); this.fefe.root.visible = false;
+    // personagens maiores na pista, para a jogadora perceber que chegaram
+    for (const c of [this.grump, this.dog, this.duda]) c.root.scale.setScalar(1.22);
+    this.noel.scale.setScalar(1.25);
+    // gente acenando na calçada (pool de 3) e pombos
+    this.wavers = [0, 1, 2].map(i => { const p = buildPerson(30 + i * 7, i === 1); p.root.visible = false; s.add(p.root); return p; });
+    this.nextWaver = 40;
+    const pb = new Builder();
+    pb.add(G.sph, '#8d94a3', { sx: 0.32, sy: 0.24, sz: 0.46 }); pb.add(G.sph, '#6f7787', { y: 0.16, z: 0.2, s: 0.18 });
+    pb.add(G.cone, '#e0a030', { y: 0.15, z: 0.32, sx: 0.05, sy: 0.1, sz: 0.05, rx: Math.PI / 2 });
+    pb.add(G.box, '#7a8292', { y: 0.04, z: -0.26, sx: 0.18, sy: 0.04, sz: 0.2 });
+    this.pigeonGeo = pb.build(); this.pigeons = [];
+    this.confetti = new Confetti(s, 260); this.sparks = new Sparks(s, 240, 0.4); this.dust = new Sparks(s, 90, 0.35);
+    castAll(this.maria.root, true, false);
     // pools
     this.chunkPools = {}; this.activeChunks = [];
     const tint = (o) => o;
@@ -180,7 +215,7 @@ export class Journey {
       cane: new Pool(() => this.addMesh(this.makeCane())),
       viral: new Pool(() => { const b = new Builder(); b.glow(STARG, '#fff07a', { s: 1.2 }); b.add(G.torus, '#ff4fa3', { s: 1.6 }); return this.addMesh(b.build()); }),
       giftS: [0, 1, 2, 3].map(i => new Pool(() => this.addMesh(giftMesh([0.95, 0.85, 0.95], [['#e0202a', '#ffd34d'], ['#3fb8ff', '#ffffff'], ['#9ee21f', '#e0202a'], ['#ff4fa3', '#ffffff']][i])))),
-      giftB: [0, 1].map(i => new Pool(() => this.addMesh(giftMesh([3.3, 1.15, 1.2], [['#7a3dd1', '#ffd34d'], ['#e0202a', '#9ee21f']][i])))),
+      giftB: [0, 1].map(i => new Pool(() => this.addMesh(giftMesh([2 * LANE - 0.3, 1.15, 1.2], [['#7a3dd1', '#ffd34d'], ['#e0202a', '#9ee21f']][i])))), // presente largo: ocupa 2 faixas inteiras
       garland3: new Pool(() => this.addMesh(garlandMesh(7.0))),
       garland2: new Pool(() => this.addMesh(garlandMesh(4.0))),
       cover_poste: new Pool(() => { const b = new Builder(); b.add(G.cylLo, '#3d4250', { y: 2.6, sx: 0.32, sy: 5.2, sz: 0.32 }); b.twinkle(STARG, '#ffe14d', { y: 4.4, s: 2.2 }); return this.addMesh(b.build()); }),
@@ -193,7 +228,7 @@ export class Journey {
     this.bindInput();
     this.t = 0;
   }
-  addMesh(o) { this.scene.add(o); return o; }
+  addMesh(o) { castAll(o, true, false); this.scene.add(o); return o; }
   makeSantaHat(s = 1) {
     const b = new Builder();
     b.add(G.cone, '#d9232e', { y: 0.2 * s, z: -0.02 * s, sx: 0.62 * s, sy: 0.55 * s, sz: 0.62 * s, rx: -0.45 });
@@ -253,6 +288,8 @@ export class Journey {
     for (const c of this.cars) c.pool.put(c.obj); this.cars = [];
     for (const m of this.movers) this.scene.remove(m.obj); this.movers = [];
     if (this.reb) { this.scene.remove(this.reb); this.reb = null; }
+    for (const p of this.pigeons) this.scene.remove(p.obj); this.pigeons = [];
+    for (const w of this.wavers) w.root.visible = false; this.nextWaver = 40; this.fefe.root.visible = false; this.fefeRun = null;
     this.grump.root.visible = false; this.dog.root.visible = false; this.duda.root.visible = false; this.noel.visible = false;
     this.gState = null; this.dState = null;
     this.events = T.events.map(e => ({ ...e, fired: false })).sort((a, b) => a.d - b.d);
@@ -261,11 +298,15 @@ export class Journey {
     this.speed = 0; this.combo = 0; this.comboT = 0; this.ease = 0;
     this.pw = { shield: 0, cane: 0, magnet: 0 };
     this.hat.visible = false;
-    this.nextPattern = 45; this.lastPower = 0;
+    this.nextPattern = 45; this.lastPower = 0; this.laneStats = { items: 0, obstacles: 0 }; this.laneBad = 0;
     this.maria.play('idle'); this.maria.root.position.set(0, 0, 0);
-    this.applySky(SKIES[i]);
+    this.applySky(this.mixSky(i, 0));
     for (let k = 0; k < 5; k++) this.spawnChunk();
-    if (T.end) { this.reb = buildReboucas(); this.reb.position.set(0, 0, -(this.len + 44)); this.scene.add(this.reb); }
+    if (T.end) { // a praça do Rebouças, girada para a entrada de cima ficar de frente para a rua de chegada
+      this.reb = buildReboucasComplex({ skipNorth: true }); this.reb.rotation.y = Math.PI;
+      this.reb.position.set(RB.entrance.x, 0, -(this.len + 12) + RB.entrance.z); this.scene.add(this.reb);
+    }
+    this.skyT = 0; this.sea.visible = true;
     setPlace(T.events[0].name);
     this.updateRoute();
     this.updateCamera(1, true);
@@ -280,6 +321,14 @@ export class Journey {
     await wait(i === 0 ? 900 : 400);
     this.running = true; this.maria.play('skate');
     if (i === 0) toast(IS_MOBILE ? 'Deslize ← → ↑ ↓ · toque = pular' : 'Setas ou WASD · Espaço = pular', 2.6);
+  }
+  mixSky(i, f) { // degradê contínuo: o trecho i vai virando o céu do trecho seguinte
+    const a = SKIES[i], b = SKIES[Math.min(i + 1, SKIES.length - 1)], t = f * 0.85;
+    const c = (x, y) => '#' + new THREE.Color(x).lerp(new THREE.Color(y), t).getHexString();
+    const n = (x, y) => lerp(x, y, t);
+    return { top: c(a.top, b.top), mid: c(a.mid, b.mid), bot: c(a.bot, b.bot), fog: c(a.fog, b.fog), hemi: [c(a.hemi[0], b.hemi[0]), c(a.hemi[1], b.hemi[1]), n(a.hemi[2], b.hemi[2])],
+      sun: [c(a.sun[0], b.sun[0]), n(a.sun[1], b.sun[1])], disc: c(a.disc, b.disc), sea: c(a.sea, b.sea), stars: n(a.stars, b.stars), glow: n(a.glow, b.glow), moon: t > 0.55 ? !!b.moon : !!a.moon,
+      cloud: c(a.cloud, b.cloud), cloudE: c(a.cloudE, b.cloudE), f: i + f };
   }
   applySky(S) {
     this.skyCfg = S;
@@ -300,6 +349,7 @@ export class Journey {
     this.sunGlow.material.opacity = S.moon ? 0.35 : 0.7;
     this.sunDisc.scale.setScalar(S.moon ? 0.55 : 1);
     this.glowK = S.glow;
+    this.cloudMat.color.set(S.cloud); this.cloudMat.emissive.set(S.cloudE);
   }
 
   // ---------- Chunks ----------
@@ -308,13 +358,16 @@ export class Journey {
     let key = T.chunks[i] || T.fill;
     let obj;
     const z0 = -(i * CHUNK) + 20;
-    const variant = SPECIAL[key] ? key : key + '#' + Math.floor(Math.random() * VARIANTS);
+    const variant = SPECIALS[key] ? key : key + '#' + Math.floor(Math.random() * VARIANTS);
     if (!this.chunkPools[variant]) this.chunkPools[variant] = new Pool(() => {
       const g = new THREE.Group(); const b = new Builder();
       const base = variant.split('#')[0];
-      const fn = SPECIAL[base] || GENERIC[base];
+      const fn = SPECIALS[base] || GENERIC[base];
       fn(b, mulberry(hash(variant)), g);
-      g.add(b.build()); this.scene.add(g); return g;
+      g.add(b.build());
+      const cast = QUALITY.level >= 2; // no celular os prédios só recebem sombra
+      g.traverse(c => { if (c.isMesh && !c.material.transparent) { c.receiveShadow = true; c.castShadow = cast; } });
+      this.scene.add(g); return g;
     });
     obj = this.chunkPools[variant].get(); obj.visible = true; obj.position.set(0, 0, z0);
     this.activeChunks.push({ key: variant, obj, z0 });
@@ -341,43 +394,86 @@ export class Journey {
     if (diff > 0.55) pats.push('double', 'slalom', 'garland2');
     if (diff > 0.65) pats.push('double', 'wide');
     const p = pick(pats);
+    const nObs = this.obstacles.length;
+    let L = 14;
     switch (p) {
-      case 'single': this.gift(lane, d); this.lineItems('heart', other, d - 6, 7); return 14;
-      case 'arc': this.bigGift(lane === 1 ? 0 : lane, d); this.arcItems(lane === 1 ? 0.5 : lane + 0.5, d, 'star'); this.lineItems('heart', lane === -1 ? 1 : -1, d - 6, 6); return 16;
-      case 'wide': this.bigGift(lane === 1 ? 0 : lane, d); this.arcItems(lane === 1 ? 0.5 : lane + 0.5, d, 'star'); this.gift(lane === 1 ? -1 : 1, d + 14); return 22;
-      case 'garland': this.garland(3, 0, d); this.lineItems('heart', lane, d - 2, 4, 0.55); return 12;
-      case 'garland2': { const free = pick([-1, 1]); this.garland(2, -free * 0.5, d); this.gift(free, d); this.lineItems('star', free, d - 8, 3, 2.3); return 14; }
-      case 'double': this.gift(lane, d); this.gift(other, d); this.lineItems('star', [-1, 0, 1].find(l => l !== lane && l !== other), d - 4, 6); return 12;
-      case 'slalom': this.gift(lane, d); this.gift(other, d + 13); this.lineItems('heart', other, d - 4, 3); this.lineItems('heart', lane, d + 9, 3); return 20;
-      case 'zig': default: { let l = lane; for (let k = 0; k < 9; k++) { if (k % 3 === 0 && k) l = clamp(l + pick([-1, 1]), -1, 1); this.item('heart', l * LANE, d + k * 2.2, 0.8); } this.gift(lane === 0 ? 1 : 0, d + 26); return 28; }
+      case 'single': this.gift(lane, d); this.lineItems('heart', other, d - 6, 7); L = 14; break;
+      case 'arc': { // presente largo em 2 faixas; as estrelas fazem um arco sobre UMA dessas faixas (pega pulando)
+        const left = lane === 1 ? 0 : lane, free = left === -1 ? 1 : -1;
+        this.bigGift(left, d); this.arcItems(pick([left, left + 1]), d, 'star'); this.lineItems('heart', free, d - 6, 6); L = 16; break;
+      }
+      case 'wide': {
+        const left = lane === 1 ? 0 : lane, free = left === -1 ? 1 : -1;
+        this.bigGift(left, d); this.arcItems(pick([left, left + 1]), d, 'star'); this.gift(free, d + 14); L = 22; break;
+      }
+      case 'garland': this.garland(3, 0, d); this.lineItems('heart', lane, d - 2, 4, 0.55); L = 12; break;
+      case 'garland2': { const free = pick([-1, 1]); this.garland(2, -free * 0.5, d); this.gift(free, d); this.lineItems('star', free, d - 8, 3, 2.3); L = 14; break; }
+      case 'double': this.gift(lane, d); this.gift(other, d); this.lineItems('star', [-1, 0, 1].find(l => l !== lane && l !== other), d - 4, 6); L = 12; break;
+      case 'slalom': this.gift(lane, d); this.gift(other, d + 13); this.lineItems('heart', other, d - 4, 3); this.lineItems('heart', lane, d + 9, 3); L = 20; break;
+      case 'zig': default: { // fileira que troca de faixa (com espaço para desviar), nunca sai da pista
+        let l = lane, dd = d;
+        for (let k = 0; k < 9; k++) { if (k % 3 === 0 && k) { l = clamp(l + (l === 1 ? -1 : l === -1 ? 1 : pick([-1, 1])), -1, 1); dd += 2.8; } this.item('heart', this.laneX(l), dd, 0.8); dd += 2.2; }
+        this.gift(pick([-1, 0, 1].filter(x => x !== l)), dd + 7); L = dd + 9 - d; break;
+      }
     }
+    this.checkPassable(nObs);
+    return L;
+  }
+  // ---- Checagem das faixas: nada nasce fora do centro de uma faixa jogável ----
+  laneX(l) {
+    if (l !== -1 && l !== 0 && l !== 1) { this.laneBad = (this.laneBad || 0) + 1; console.warn('[faixas] faixa inválida corrigida:', l); l = clamp(Math.round(l), -1, 1); }
+    return l * LANE;
+  }
+  snapX(x, what) { // garante X = centro de faixa (-2.2, 0 ou 2.2)
+    const l = clamp(Math.round(x / LANE), -1, 1);
+    if (Math.abs(x - l * LANE) > 0.01) { this.laneBad = (this.laneBad || 0) + 1; console.warn('[faixas]', what, 'fora do centro da faixa, x =', x.toFixed(2), '→', l * LANE); }
+    return l * LANE;
+  }
+  checkPassable(from) { // sempre sobra uma faixa livre, ou dá para pular/abaixar tudo que bloqueia
+    const list = this.obstacles.slice(from);
+    for (const o of list) {
+      const near = this.obstacles.filter(q => q.alive !== false && Math.abs(q.d - o.d) < 3);
+      const lanes = new Set(near.flatMap(q => q.lanes));
+      const needs = new Set(near.map(q => q.pass));
+      if (lanes.size >= 3 && needs.size > 1) { // bloqueia as 3 faixas pedindo pulo E abaixar ao mesmo tempo: remove
+        console.warn('[faixas] padrão impossível removido em d =', o.d.toFixed(1)); this.laneBad = (this.laneBad || 0) + 1;
+        o.pool.put(o.obj); this.obstacles.splice(this.obstacles.indexOf(o), 1);
+      }
+    }
+    this.laneStats = this.laneStats || { items: 0, obstacles: 0 };
+    window.__faixas = { ...this.laneStats, corrigidos: this.laneBad || 0 };
   }
   item(type, x, d, y = 0.85) {
+    x = this.snapX(x, type);
     const pool = this.pools[type], obj = pool.get(); obj.visible = true;
     obj.position.set(x, y, -d); obj.rotation.set(0, 0, 0);
     const s = type === 'heart' ? 0.7 : type === 'star' ? 0.85 : type === 'play' ? 0.75 : 0.9;
     obj.scale.setScalar(s);
     this.items.push({ type, obj, pool, x, d, y, base: y, s });
+    if (this.laneStats) this.laneStats.items++;
   }
-  lineItems(type, lane, d, n, y = 0.85) { for (let k = 0; k < n; k++) this.item(type, lane * LANE, d + k * 2.4, y); }
-  arcItems(lane, d, type) { for (let k = 0; k < 7; k++) { const t = k / 6; this.item(type, lane * LANE, d - 5 + t * 10, 0.9 + Math.sin(t * Math.PI) * 2.0); } }
-  powerItem(type, lane, d) { this.item(type, lane * LANE, d, 1.0); }
+  lineItems(type, lane, d, n, y = 0.85) { const x = this.laneX(lane); for (let k = 0; k < n; k++) this.item(type, x, d + k * 2.4, y); }
+  arcItems(lane, d, type) { const x = this.laneX(lane); for (let k = 0; k < 7; k++) { const t = k / 6; this.item(type, x, d - 5 + t * 10, 0.9 + Math.sin(t * Math.PI) * 2.0); } }
+  powerItem(type, lane, d) { this.item(type, this.laneX(lane), d, 1.0); }
   gift(lane, d, fromAir = false) {
+    const x = this.laneX(lane);
     const pool = pick(this.pools.giftS), obj = pool.get(); obj.visible = true;
-    obj.position.set(lane * LANE, 0, -d); obj.rotation.set(0, rand(-0.3, 0.3), 0); obj.scale.set(1, 1, 1);
-    const o = { type: 'gift', obj, pool, x: lane * LANE, d, hw: 0.5, h: 0.9, alive: true };
-    this.obstacles.push(o); return o;
+    obj.position.set(x, 0, -d); obj.rotation.set(0, rand(-0.3, 0.3), 0); obj.scale.set(1, 1, 1);
+    const o = { type: 'gift', obj, pool, x, d, hw: 0.5, h: 0.9, alive: true, lanes: [lane], pass: 'jump' };
+    this.obstacles.push(o); if (this.laneStats) this.laneStats.obstacles++; return o;
   }
-  bigGift(laneLeft, d) {
+  bigGift(laneLeft, d) { // ocupa exatamente as faixas laneLeft e laneLeft+1
+    if (laneLeft !== -1 && laneLeft !== 0) { console.warn('[faixas] presente largo inválido', laneLeft); laneLeft = clamp(Math.round(laneLeft), -1, 0); }
     const pool = pick(this.pools.giftB), obj = pool.get(); obj.visible = true;
     const x = (laneLeft + 0.5) * LANE;
     obj.position.set(x, 0, -d); obj.rotation.set(0, 0, 0); obj.scale.set(1, 1, 1);
-    this.obstacles.push({ type: 'big', obj, pool, x, d, hw: 1.65, h: 1.2, alive: true });
+    this.obstacles.push({ type: 'big', obj, pool, x, d, hw: LANE - 0.15, h: 1.2, alive: true, lanes: [laneLeft, laneLeft + 1], pass: 'jump' });
   }
   garland(n, laneC, d) {
     const pool = n === 3 ? this.pools.garland3 : this.pools.garland2, obj = pool.get(); obj.visible = true;
     obj.position.set(laneC * LANE, 0, -d); obj.scale.set(1, 1, 1);
-    this.obstacles.push({ type: 'garland', obj, pool, x: laneC * LANE, d, hw: n === 3 ? 3.4 : 2.2, h: 99, alive: true });
+    const lanes = n === 3 ? [-1, 0, 1] : [laneC - 0.5, laneC + 0.5];
+    this.obstacles.push({ type: 'garland', obj, pool, x: laneC * LANE, d, hw: n === 3 ? 3.4 : 2.2, h: 99, alive: true, lanes, pass: 'duck' });
   }
 
   // ---------- Controles ----------
@@ -424,7 +520,7 @@ export class Journey {
   fireEvents() {
     for (const e of this.events) {
       if (e.fired) continue;
-      const trig = e.type === 'grumpHide' || e.type === 'dog' ? e.d - 75 : e.type === 'duda' ? e.d - 60 : e.type === 'noel' ? e.d - 80 : e.type === 'ship' || e.type === 'vlt' || e.type === 'bonde' ? e.d - 10 : (e.at ?? e.d);
+      const trig = e.type === 'grumpHide' || e.type === 'dog' ? e.d - 95 : e.type === 'duda' ? e.d - 90 : e.type === 'pigeons' ? e.d - 70 : e.type === 'noel' ? e.d - 100 : e.type === 'ship' || e.type === 'vlt' || e.type === 'bonde' ? e.d - 10 : (e.at ?? e.d);
       if (this.d < trig) continue;
       e.fired = true;
       switch (e.type) {
@@ -435,11 +531,25 @@ export class Journey {
         case 'grumpThrow': this.startGrumpThrow(e); break;
         case 'dog': this.startDog(e); break;
         case 'dogRun': this.startDogRun(e); break;
+        case 'pigeons': this.spawnPigeons(e.d); break;
         case 'noel': this.noel.visible = true; this.noel.position.set(20, -0.02, -e.d); this.noel.rotation.y = -1.1; break;
         case 'vlt': this.addMover(this.makeTram('#f2f2f2', '#1f9e4a', 'VLT'), -15.5, e.d + 40, 6); break;
         case 'bonde': this.addMover(this.makeTram('#1f6b3a', '#f2e6c8', 'BONDE'), -6.6, e.d + 35, 5, true); break;
         case 'ship': { const b = new Builder(); ship(b, 0, 0, 90, '#7a1f1f'); const o = b.build(); o.position.set(48, -0.3, -(e.d + 80)); this.scene.add(o); this.movers.push({ obj: o, v: 4, x: 48 }); break; }
       }
+    }
+  }
+  // Fala importante: balão grande + rostinho do personagem + câmera lenta para dar tempo de ler
+  talk(ch, who, text, { offY = 1.2, big = false, slow = 1.3 } = {}) {
+    const cls = who === 'grump' ? 'grump' : who === 'maria' ? 'maria' : who === 'fefe' ? 'fefe' : 'friend';
+    say(ch.head, text, { cls, offY, big });
+    faceCard(who, text);
+    if (slow) this.g.slowmo?.(slow);
+  }
+  spawnPigeons(d) { // pombos na pista que voam quando a Maria chega perto
+    for (let i = 0; i < 7; i++) {
+      const o = this.pigeonGeo.clone(); o.position.set(rand(-3.5, 3.5), 0.12, -d - rand(-3, 3)); o.rotation.y = rand(0, 6.3);
+      castAll(o, true, false); this.scene.add(o); this.pigeons.push({ obj: o, fly: false, vx: rand(-4, 4), vy: rand(3.5, 5), t: rand(0, 3) });
     }
   }
   makeTram(c1, c2, label) {
@@ -473,7 +583,7 @@ export class Journey {
     this.gState = { type: 'throw', side: e.side, n: e.n, thrown: 0, t: 0, phase: 'in', gx: e.side * 9, off: 34 };
     this.grump.root.position.set(e.side * 9, 0.1, -this.d - 34);
     this.grump.play('run');
-    say(this.grump.head, nextGrumpLine(), { cls: 'grump', dur: 3.4, offY: 1.3 });
+    this.talk(this.grump, 'grump', nextGrumpLine(), { offY: 1.3 });
     sfx.grumble();
   }
   startDog(e) {
@@ -485,7 +595,7 @@ export class Journey {
     this.dog.root.visible = true; this.dog.play('run'); this.dog.root.rotation.y = Math.PI;
     this.dState = { type: 'run', t: 0, end: this.d + e.dur, side: 1, phase: 'join', grumped: false };
     this.dog.root.position.set(6, 0.1, -this.d + 6);
-    say(this.dog.head, 'AU AU! 🐶', { cls: 'friend', dur: 1.6, offY: 0.9 }); sfx.bark();
+    this.talk(this.dog, 'dog', 'AU AU! Vou com você! 🐶', { offY: 0.9, slow: 0 }); sfx.bark();
   }
 
   // ---------- Update ----------
@@ -533,6 +643,12 @@ export class Journey {
     if ((this._plKey || '') !== pl.map(p => p.icon + (p.frac * 20 | 0)).join()) { this._plKey = pl.map(p => p.icon + (p.frac * 20 | 0)).join(); setPowerups(pl); }
     if (this.pw.cane > 0 && Math.random() < 0.5) this.sparks.emit(m.position.clone().add(new THREE.Vector3(rand(-0.3, 0.3), 0.3, 0.5)), 1, pick(['#ff4d6a', '#ffffff']), 1.5, 0.4);
     sfx.wheels(this.speed, this.y <= 0.01 && this.fall <= 0);
+    if (this.y <= 0.01 && this.fall <= 0 && this.speed > 4 && Math.random() < dt * 16) // poeirinha das rodinhas
+      this.dust.emit(m.position.clone().add(new THREE.Vector3(rand(-0.25, 0.25), 0.06, 0.35)), 1, pick(['#f1e6d2', '#ffffff', '#ffd98a']), 1.1, 0.35);
+    this.skyT -= dt;
+    if (this.skyT <= 0) { this.skyT = 0.25; this.applySky(this.mixSky(this.idx, clamp(this.d / this.len, 0, 1))); }
+    this.clouds.rotation.y += dt * 0.006; tickWater(this.t);
+    this.updateLife(dt);
     // mundo
     while (this.nextChunk * CHUNK < this.d + 150 && (!this.T.end || this.nextChunk < this.T.chunks.length)) this.spawnChunk();
     for (let i = this.activeChunks.length - 1; i >= 0; i--) { const c = this.activeChunks[i]; if (c.z0 - CHUNK > -this.d + 25) { this.chunkPools[c.key].put(c.obj); this.activeChunks.splice(i, 1); } }
@@ -544,13 +660,47 @@ export class Journey {
     this.updateDog(dt);
     this.updateFriends(dt);
     for (const mv of this.movers) mv.obj.position.z -= mv.v * dt;
-    this.confetti.update(dt); this.sparks.update(dt);
+    this.confetti.update(dt); this.sparks.update(dt); this.dust.update(dt);
     // combo some
     if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) this.combo = 0; }
     this.updateRoute();
     // fim do trecho
     if (this.running && this.d >= this.len) this.finishTrecho();
     this.updateCamera(dt);
+  }
+  updateLife(dt) {
+    // gente acenando na calçada da direita
+    const key = this.T.chunks[Math.floor((this.d + 60) / CHUNK)] || this.T.fill;
+    if (this.running && this.d + 55 > this.nextWaver) {
+      const w = this.wavers.find(p => !p.root.visible);
+      if (w && !['casa', 'pier', 'reboucasRua', 'praiamar'].includes(key)) {
+        const beach = ['orla', 'ponta', 'tortos', 'noelPraia', 'canal3', 'vilinha', 'orlaGonzaga'].includes(key);
+        w.root.visible = true; w.root.position.set(beach ? 5.9 : 7.7, 0.18, -this.nextWaver); w.root.rotation.y = -0.9; w.play('idle'); w.waved = false;
+      }
+      this.nextWaver += rand(28, 50);
+    }
+    for (const w of this.wavers) if (w.root.visible) {
+      const dz = -w.root.position.z - this.d;
+      if (!w.waved && dz < 16) { w.waved = true; w.play(pick(['wave', 'cheer', 'clap'])); }
+      if (dz < -8) w.root.visible = false; else w.update(dt);
+    }
+    // pombos
+    for (const p of this.pigeons) {
+      p.t += dt;
+      const dz = -p.obj.position.z - this.d;
+      if (!p.fly && dz < 11) { p.fly = true; if (Math.random() < 0.3) sfx.whoosh?.(); }
+      if (p.fly) { p.obj.position.x += p.vx * dt; p.obj.position.y += p.vy * dt; p.obj.position.z -= 3 * dt; p.obj.rotation.z = Math.sin(p.t * 30) * 0.5; p.vy += 1.5 * dt; }
+      else p.obj.position.y = 0.12 + Math.max(0, Math.sin(p.t * 6)) * 0.04;
+    }
+    // Fefe correndo até a Maria (chegada)
+    if (this.fefe.root.visible) {
+      if (this.fefeRun) {
+        const f = this.fefe.root.position, T = this.fefeRun.target, dx = T.x - f.x, dz = T.z - f.z, L = Math.hypot(dx, dz);
+        if (L < 0.06) { this.fefeRun.res?.(); this.fefeRun = null; }
+        else { const st = Math.min(L, 6.5 * dt); f.x += dx / L * st; f.z += dz / L * st; this.fefe.root.rotation.y = Math.atan2(dx, dz); }
+      }
+      this.fefe.update(dt);
+    }
   }
   updateRoute() {
     const T = this.T, f = clamp(this.d / this.len, 0, 1);
@@ -565,7 +715,7 @@ export class Journey {
       o.rotation.y += dt * 3;
       // ímã
       if (this.pw.magnet > 0 && ['heart', 'star', 'play'].includes(it.type) && it.d - md < 14 && it.d - md > -1) {
-        it.x = damp(it.x, mx, 8, dt); it.y = damp(it.y, my, 8, dt); it.d = damp(it.d, md + 0.3, 6, dt);
+        it.x = clamp(damp(it.x, mx, 8, dt), -LANE, LANE); it.y = damp(it.y, my, 8, dt); it.d = damp(it.d, md + 0.3, 6, dt);
       }
       o.position.set(it.x, it.y + Math.sin(this.t * 4 + it.d) * 0.12, -it.d);
       if (Math.abs(it.x - mx) < 0.95 && Math.abs(it.d - md) < 0.9 && Math.abs(it.y - my) < (this.slide > 0 ? 1.4 : 1.25)) {
@@ -625,12 +775,12 @@ export class Journey {
   }
   updateCars(dt) {
     const key = this.T.chunks[Math.floor((this.d + 120) / CHUNK)] || this.T.fill;
-    if (['casa', 'porto', 'serrat'].includes(key) || this.braking) return;
+    const tr = TRAFFIC[key];
+    if (!tr || this.braking) return;
     if (Math.random() < dt * 0.9 && this.cars.length < 6) {
       const pool = this.pools.car, obj = pool.get(); obj.visible = true;
-      const orla = this.T.fill === 'orla' || this.T.fill === 'ponta';
-      const lane = orla ? pick([-9.5, -12.6]) : pick([-13.5, -17.5]);
-      const dir = lane === -12.6 || lane === -17.5 ? 1 : -1;
+      const lane = pick(tr);
+      const dir = lane === tr[1] ? 1 : -1;
       obj.position.set(lane, 0, -this.d - 150); obj.rotation.y = dir > 0 ? 0 : Math.PI;
       this.cars.push({ obj, pool, v: dir > 0 ? 16 : -5 });
     }
@@ -647,10 +797,10 @@ export class Journey {
     const pz = -this.d;
     if (s.type === 'hide') {
       const dist = pz - s.gz; // positivo = ainda não chegou
-      if (s.phase === 'wait' && dist < 11.5 && this.running) {
+      if (s.phase === 'wait' && dist < 15 && this.running) {
         s.phase = 'boo'; s.t = 0;
         gr.play('boo'); sfx.boo(); gr.showMug(false);
-        say(gr.head, nextGrumpLine(), { cls: 'grump', dur: 3.2, offY: 1.3 });
+        this.talk(gr, 'grump', nextGrumpLine(), { offY: 1.3 });
         const near = Math.abs(this.x - s.side * LANE) < 2.5;
         if (near && this.fall <= 0) {
           if (this.pw.shield > 0) { this.pw.shield = 0; toast('🎅 O gorro te protegeu do susto!', 1.8); this.addFol(50, null, '+50'); }
@@ -711,8 +861,8 @@ export class Journey {
         s.done = true;
         dg.doBark(); sfx.bark(); dg.play('jump');
         const near = Math.abs(this.x - s.side * LANE) < 1.3;
-        if (near) { this.addFol(150, dg.root.position.clone().setY(1.8), '+150 🐶 carinho!', true); this.sparks.emit(dg.root.position.clone().setY(1), 14, '#ff5a8a', 3, 0.6); this.g.score.caramelo++; say(dg.head, 'AU AU! Feliz Natal! 🐶', { cls: 'friend', dur: 1.8, offY: 0.9 }); }
-        else { this.addFol(30, dg.root.position.clone().setY(1.8), '+30 🐶'); say(dg.head, 'AU AU! 🐶', { cls: 'friend', dur: 1.3, offY: 0.9 }); }
+        if (near) { this.addFol(150, dg.root.position.clone().setY(1.8), '+150 🐶 carinho!', true); this.sparks.emit(dg.root.position.clone().setY(1), 14, '#ff5a8a', 3, 0.6); this.g.score.caramelo++; this.talk(dg, 'dog', 'AU AU! Feliz Natal, Maria! 🐶', { offY: 0.9 }); }
+        else { this.addFol(30, dg.root.position.clone().setY(1.8), '+30 🐶'); say(dg.head, 'AU AU! 🐶', { cls: 'friend', offY: 0.9 }); }
       }
       if (pz < s.dz - 18) { dg.root.visible = false; this.dState = null; }
     } else if (s.type === 'run') {
@@ -726,11 +876,11 @@ export class Journey {
         this.grump.root.visible = true; this.grump.showMug(true);
         this.grump.root.position.set(4.4 * Math.sign(tx), 0.1, pz - 16); this.grump.root.rotation.y = 0; this.grump.play('boo');
         this.gState = null; sfx.boo();
-        say(this.grump.head, nextGrumpLine(), { cls: 'grump', dur: 2.4, offY: 1.3 });
+        this.talk(this.grump, 'grump', nextGrumpLine(), { offY: 1.3 });
       }
       if (s.grumped && s.gt !== undefined) {
         s.gt += dt;
-        if (s.gt > 0.25 && !s.barked) { s.barked = true; dg.doBark(); sfx.bark(); setTimeout(() => sfx.bark(), 250); say(dg.head, 'AU AU AU AU!! 🐶💢', { cls: 'friend', dur: 1.6, offY: 0.9, big: true }); }
+        if (s.gt > 0.25 && !s.barked) { s.barked = true; dg.doBark(); sfx.bark(); setTimeout(() => sfx.bark(), 250); this.talk(dg, 'dog', 'AU AU AU AU!! 🐶💢', { offY: 0.9, big: true, slow: 0.8 }); }
         if (s.gt > 1.0 && !s.fled) {
           s.fled = true; this.grump.play('run'); sfx.scream();
           this.gState = { type: 'flee', side: Math.sign(tx) || 1, t: 0 };
@@ -751,7 +901,7 @@ export class Journey {
     if (this.duda.root.visible) {
       this.duda.update(dt);
       const dz = this.duda.root.position.z;
-      if (this.dudaEv && !this.dudaEv.said && -this.d < dz + 9) { this.dudaEv.said = true; say(this.duda.head, 'Feliz Natal, Maria!! 🎄', { cls: 'friend', dur: 2.6, offY: 1.1 }); this.addFol(50, null, null); setTimeout(() => say(this.maria.head, 'Valeu, Duda!! 💖', { cls: 'maria', offY: 1.1, dur: 1.6 }), 1300); }
+      if (this.dudaEv && !this.dudaEv.said && -this.d < dz + 24) { this.dudaEv.said = true; this.talk(this.duda, 'duda', 'Feliz Natal, Maria!! 🎄', { offY: 1.1 }); this.addFol(50, null, null); setTimeout(() => say(this.maria.head, 'Valeu, Duda!! 💖', { cls: 'maria', offY: 1.1 }), 1800); }
       if (-this.d < dz - 15) this.duda.root.visible = false;
     }
     if (this.noel.visible) {
@@ -772,9 +922,9 @@ export class Journey {
     cam.rotation.set(0, 0, 0);
     cam.lookAt(this.x * 0.5, 1.3 + this.y * 0.3, m.z - 7);
     // céu, mar e sol seguem a câmera
-    this.sky.position.copy(cam.position); this.stars.position.copy(cam.position);
+    this.sky.position.copy(cam.position); this.stars.position.copy(cam.position); this.clouds.position.set(cam.position.x, 0, cam.position.z);
     this.sea.position.z = m.z; this.groundFar.position.z = m.z;
-    const sp = new THREE.Vector3(70, this.skyCfg.moon ? 60 : 16, -230).add(cam.position);
+    const sp = new THREE.Vector3(70, this.skyCfg.moon ? 40 + (this.skyCfg.f - 3) * 14 : 30 - this.skyCfg.f * 7, -230).add(cam.position);
     this.sunDisc.position.copy(sp); this.sunDisc.lookAt(cam.position); this.sunGlow.position.copy(sp);
     this.sun.position.set(m.x - 6, 12, m.z + 6); this.sun.target.position.set(m.x, 0, m.z - 4);
   }
@@ -806,7 +956,7 @@ export class Journey {
       step();
     });
     m.root.rotation.y = 0; m.play('cheer');
-    say(m.head, 'Cheguei!! Bora pro show! ✨', { cls: 'maria', offY: 1.15, dur: 2.2 });
+    say(m.head, 'Cheguei!! ✨', { cls: 'maria', offY: 1.15 });
     sfx.applause(2, 0.3);
     this.confetti.burst(m.root.position.clone().setY(2.5), 90, 5, 7);
     this.camOrbit = 0;
@@ -818,7 +968,35 @@ export class Journey {
       cam.lookAt(p.x, lerp(1.3, 2.2, k), p.z - 6 * k);
       this.sky.position.copy(cam.position); this.stars.position.copy(cam.position);
     };
-    await wait(2800);
+    await wait(1500);
+    // mini-cena: a Fefe sai correndo do portão
+    const f = this.fefe, p = m.root.position;
+    f.root.visible = true; f.root.position.set(p.x + 2.5, 0, p.z - 13); f.play('run');
+    this.talk(f, 'fefe', 'MARIAAA!! 💖', { offY: 1.25, big: true, slow: 0 });
+    sfx.collect?.(6);
+    const tgt = new THREE.Vector3(p.x + 0.7, 0, p.z - 0.05);
+    this.camOrbit = 0;
+    this.updateCamera = (dt) => {
+      const cam = this.g.camera; this.camOrbit = Math.min(1, this.camOrbit + dt * 0.35);
+      const k = this.camOrbit * this.camOrbit * (3 - 2 * this.camOrbit);
+      const port = innerWidth < innerHeight, cx = (p.x + f.root.position.x) / 2, cz = (p.z + f.root.position.z) / 2;
+      cam.position.set(cx + lerp(2.2, 0.6, k), lerp(2.0, 1.7, k), cz + lerp(5.2, port ? 5.2 : 3.9, k));
+      cam.lookAt(cx, lerp(2.0, 1.2, k), cz - lerp(4, 0, k));
+      this.sky.position.copy(cam.position); this.stars.position.copy(cam.position); this.clouds.position.set(cam.position.x, 0, cam.position.z);
+    };
+    await new Promise(res => { this.fefeRun = { target: tgt, res }; });
+    // o abraço!
+    m.root.rotation.y = Math.PI / 2; f.root.rotation.y = -Math.PI / 2;
+    m.play('hug'); f.play('hug');
+    say(m.head, 'FEFE!! 💖', { cls: 'maria', offY: 1.2, big: true });
+    sfx.applause(2, 0.3); sfx.ding();
+    const mid = new THREE.Vector3(p.x + 0.35, 1.9, p.z);
+    for (let i = 0; i < 7; i++) setTimeout(() => { popText(mid.clone().add(new THREE.Vector3(rand(-0.8, 0.8), rand(0, 0.8), 0)), pick(['💖', '💕', '💗']), true, 0.2); this.sparks.emit(mid, 6, '#ff5a8a', 2.5, 0.6); }, i * 260);
+    this.g.score.followers += 200; setFollowers(this.g.score.followers, true);
+    await wait(3200);
+    say(f.head, 'Bora pro show, amiga! ✨', { cls: 'fefe', offY: 1.25 });
+    f.play('cheer'); m.play('cheer');
+    await wait(2200);
     cine(false);
     await fadeTo(1, 700);
     this.g.goto('queue');

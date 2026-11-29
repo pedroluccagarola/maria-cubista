@@ -17,6 +17,7 @@ function project(obj, offY, out) {
 // ---------- Balões ----------
 const bubbles = [];
 export function say(obj, text, { cls = '', dur = 3, offY = 2.6, big = false } = {}) {
+  dur = Math.max(dur, 3.2 + text.length * 0.055); // tempo proporcional ao texto (mínimo ~3,5 s)
   // remove balão anterior do mesmo dono
   for (const b of bubbles) if (b.obj === obj) b.t = b.dur;
   const el = document.createElement('div');
@@ -27,7 +28,53 @@ export function say(obj, text, { cls = '', dur = 3, offY = 2.6, big = false } = 
   bubbles.push(b);
   return b;
 }
-export function clearBubbles() { for (const b of bubbles) b.el.remove(); bubbles.length = 0; }
+// ---------- Cartão com o rostinho de quem fala ----------
+const FACES = {};
+const NAMES = { grump: "Rabugento", dog: "Caramelo", duda: "Duda", fefe: "Fefe", maria: "Maria" };
+function faceTex(who) {
+  if (FACES[who]) return FACES[who];
+  const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d");
+  const circ = (cx, cy, r, col) => { x.fillStyle = col; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); };
+  const ell = (cx, cy, rx, ry, col, rot = 0) => { x.fillStyle = col; x.beginPath(); x.ellipse(cx, cy, rx, ry, rot, 0, 7); x.fill(); };
+  const smile = (y, w, col = "#3a1010", lw = 5) => { x.strokeStyle = col; x.lineWidth = lw; x.lineCap = "round"; x.beginPath(); x.arc(64, y - w * 0.6, w, 0.25 * Math.PI, 0.75 * Math.PI); x.stroke(); };
+  const eyes = (y, d = 20, col = "#1a1010", r = 7) => { circ(64 - d, y, r, col); circ(64 + d, y, r, col); circ(64 - d + 2, y - 2, r * 0.35, "#fff"); circ(64 + d + 2, y - 2, r * 0.35, "#fff"); };
+  const hat = () => { x.fillStyle = "#d9232e"; x.beginPath(); x.moveTo(24, 40); x.quadraticCurveTo(64, -12, 112, 22); x.lineTo(104, 40); x.fill(); ell(64, 40, 44, 10, "#fff"); circ(112, 22, 9, "#fff"); };
+  if (who === "grump") {
+    circ(64, 70, 46, "#7cc23a"); for (let i = 0; i < 9; i++) ell(24 + i * 10, 34 + Math.abs(i - 4) * 3, 8, 14, "#5c9a24", (i - 4) * 0.2);
+    x.fillStyle = "#1a2a08"; x.fillRect(36, 54, 22, 6); x.fillRect(70, 54, 22, 6); circ(47, 68, 6, "#ffe14d"); circ(81, 68, 6, "#ffe14d"); circ(47, 68, 3, "#111"); circ(81, 68, 3, "#111");
+    x.strokeStyle = "#2a3a10"; x.lineWidth = 5; x.beginPath(); x.moveTo(40, 96); x.quadraticCurveTo(64, 84, 92, 98); x.stroke();
+  } else if (who === "dog") {
+    ell(30, 62, 14, 30, "#a85a20", 0.3); ell(98, 62, 14, 30, "#a85a20", -0.3); circ(64, 66, 42, "#d98a3a"); ell(64, 88, 24, 18, "#f2c08a");
+    eyes(60, 18, "#1a1010", 8); ell(64, 78, 10, 7, "#1a1010"); ell(64, 100, 8, 10, "#ff7a9a");
+    x.strokeStyle = "#c41c26"; x.lineWidth = 8; x.beginPath(); x.arc(64, 66, 46, 0.3 * Math.PI, 0.7 * Math.PI); x.stroke();
+  } else if (who === "duda") {
+    circ(64, 62, 48, "#5a3a22"); circ(64, 70, 38, "#c98a62"); ell(30, 40, 14, 14, "#5a3a22"); ell(98, 40, 14, 14, "#5a3a22");
+    eyes(66, 15); smile(88, 13); ell(40, 82, 7, 4, "rgba(255,90,120,.45)"); ell(88, 82, 7, 4, "rgba(255,90,120,.45)");
+  } else if (who === "fefe") {
+    for (let i = 0; i < 16; i++) circ(i < 8 ? 22 + Math.sin(i) * 4 : 104 + Math.cos(i) * 6, 50 + (i % 8) * 10, 13, "#151012");
+    circ(64, 70, 38, "#eec4a6"); hat(); eyes(66, 15, "#2a1810", 6);
+    x.strokeStyle = "#111"; x.lineWidth = 3; for (const s of [-1, 1]) { x.beginPath(); x.moveTo(64 + s * 8, 64); x.lineTo(64 + s * 26, 60); x.stroke(); }
+    x.fillStyle = "#fff"; x.strokeStyle = "#7a2030"; x.lineWidth = 3; x.beginPath(); x.arc(64, 84, 16, 0.05 * Math.PI, 0.95 * Math.PI); x.closePath(); x.fill(); x.stroke();
+    ell(38, 82, 7, 4, "rgba(255,90,120,.4)"); ell(90, 82, 7, 4, "rgba(255,90,120,.4)");
+  } else {
+    circ(64, 62, 48, "#1a1210"); circ(64, 70, 38, "#a86a45"); eyes(66, 15); smile(88, 13);
+    x.strokeStyle = "#e85a9a"; x.lineWidth = 3; x.strokeRect(36, 56, 22, 18); x.strokeRect(70, 56, 22, 18);
+  }
+  return (FACES[who] = c.toDataURL());
+}
+let faceT = null;
+export function faceCard(who, text, dur) {
+  let el = $("facecard");
+  if (!el) { el = document.createElement("div"); el.id = "facecard"; el.innerHTML = "<img alt=\"\"><div><b></b><span></span></div>"; document.body.appendChild(el); }
+  el.className = "show " + who;
+  el.querySelector("img").src = faceTex(who);
+  el.querySelector("b").textContent = NAMES[who] || "";
+  el.querySelector("span").textContent = text;
+  clearTimeout(faceT);
+  faceT = setTimeout(() => el.classList.remove("show"), (dur || Math.max(3.2, 2.6 + text.length * 0.055)) * 1000);
+}
+export function hideFaceCard() { const el = $("facecard"); if (el) el.classList.remove("show"); }
+export function clearBubbles() { hideFaceCard(); for (const b of bubbles) b.el.remove(); bubbles.length = 0; }
 
 // ---------- Pop-ups de pontos ----------
 const pops = [];

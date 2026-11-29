@@ -94,18 +94,36 @@ button { font-family: var(--font); cursor: pointer; border: 0; }
 /* Balões de fala */
 #bubbles, #popups { position: fixed; inset: 0; pointer-events: none; z-index: 12; overflow: hidden; }
 .bubble {
-  position: absolute; left: 0; top: 0; max-width: min(260px, 70vw); background: #fff; color: var(--ink); border-radius: 18px; padding: 8px 12px;
-  font-weight: 700; font-size: 15px; line-height: 1.2; box-shadow: 0 4px 0 rgba(0, 0, 0, .25); transform-origin: 50% 100%; will-change: transform;
-  border: 3px solid var(--ink);
+  position: absolute; left: 0; top: 0; max-width: min(340px, 80vw); background: #fff; color: #15101f; border-radius: 20px; padding: 10px 16px;
+  font-weight: 800; font-size: 21px; line-height: 1.18; box-shadow: 0 5px 0 rgba(0, 0, 0, .35), 0 0 0 3px #fff; transform-origin: 50% 100%; will-change: transform;
+  border: 4px solid #15101f; text-align: center;
 }
-.bubble::after { content: ""; position: absolute; left: 50%; bottom: -12px; margin-left: -8px; border: 8px solid transparent; border-top-color: var(--ink); border-bottom: 0; }
-.bubble.grump { background: #eaffc8; border-color: #3c6b10; color: #23400a; }
-.bubble.grump::after { border-top-color: #3c6b10; }
-.bubble.grump::before { content: "Rabugento"; position: absolute; top: -12px; left: 10px; font-size: 11px; background: #3c6b10; color: #eaffc8; padding: 0 7px; border-radius: 8px; }
-.bubble.friend { background: #fff0f8; border-color: var(--pink); }
-.bubble.friend::after { border-top-color: var(--pink); }
-.bubble.maria { background: #fff; border-color: #222; }
-.bubble.big { font-size: 22px; font-weight: 800; }
+.bubble::after { content: ""; position: absolute; left: 50%; bottom: -15px; margin-left: -11px; border: 11px solid transparent; border-top-color: #15101f; border-bottom: 0; }
+.bubble::before { position: absolute; top: -15px; left: 12px; font-size: 13px; padding: 1px 9px; border-radius: 9px; font-weight: 800; }
+.bubble.grump { background: #f0ffd6; border-color: #2f5a08; color: #1c3305; }
+.bubble.grump::after { border-top-color: #2f5a08; }
+.bubble.grump::before { content: "Rabugento"; background: #2f5a08; color: #f0ffd6; }
+.bubble.friend { background: #fff2f9; border-color: #d0206e; }
+.bubble.friend::after { border-top-color: #d0206e; }
+.bubble.fefe { background: #f4eeff; border-color: #6a3fc8; color: #2a1458; }
+.bubble.fefe::after { border-top-color: #6a3fc8; }
+.bubble.fefe::before { content: "Fefe"; background: #6a3fc8; color: #fff; }
+.bubble.maria { background: #fff; border-color: #15101f; }
+.bubble.big { font-size: 30px; font-weight: 900; }
+@media (max-width: 520px) { .bubble { font-size: 19px; padding: 8px 13px; } .bubble.big { font-size: 26px; } }
+#facecard {
+  position: fixed; left: 50%; bottom: 18px; z-index: 13; pointer-events: none; display: flex; align-items: center; gap: 12px;
+  max-width: min(560px, 92vw); padding: 10px 18px 10px 10px; border-radius: 22px; background: rgba(255, 255, 255, .97); color: #15101f;
+  border: 4px solid #15101f; box-shadow: 0 6px 0 rgba(0, 0, 0, .35); opacity: 0; transform: translate(-50%, 40px) scale(.9);
+  transition: opacity .2s, transform .3s cubic-bezier(.3, 1.5, .5, 1);
+}
+#facecard.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
+#facecard img { width: 74px; height: 74px; border-radius: 50%; background: #ffe9c8; border: 3px solid #15101f; flex: none; }
+#facecard b { display: block; font-size: 15px; text-transform: uppercase; letter-spacing: .5px; }
+#facecard span { display: block; font-size: 21px; font-weight: 800; line-height: 1.15; }
+#facecard.grump { border-color: #2f5a08; background: #f0ffd6; } #facecard.grump img { background: #cfe9a8; }
+#facecard.dog b, #facecard.duda b { color: #d0206e; } #facecard.fefe { border-color: #6a3fc8; } #facecard.fefe b { color: #6a3fc8; }
+@media (max-width: 520px) { #facecard img { width: 58px; height: 58px; } #facecard span { font-size: 18px; } #facecard { bottom: 12px; } }
 .pop { position: absolute; left: 0; top: 0; font-weight: 800; font-size: 20px; color: #fff; -webkit-text-stroke: 1.5px rgba(0, 0, 0, .55); paint-order: stroke fill; white-space: nowrap; will-change: transform, opacity; }
 .pop.big { font-size: 26px; color: var(--gold); }
 #toast {

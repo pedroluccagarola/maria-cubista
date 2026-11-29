@@ -1,7 +1,7 @@
 // Personagens modelados em código (low-poly fofo). Cada parte rígida é mesclada
 // num único mesh com cores de vértice para economizar draw calls.
 import * as THREE from '../lib/three.module.min.js';
-import { Builder, G, mat, canvasTex, shaggy, blobShadow, damp, lerp, clamp, heartShapeGeo, roundRect } from './util.js';
+import { Builder, G, mat, canvasTex, shaggy, blobShadow, damp, lerp, clamp, heartShapeGeo, roundRect, castAll } from './util.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Quaternion();
@@ -43,6 +43,21 @@ const shirtTex = canvasTex(512, 256, (c, w, h) => {
   // bainha
   c.fillStyle = '#0c0c0c'; c.fillRect(0, h - 10, w, 10);
 });
+// Agasalho de competição da Fefe (APT · Associação Patinação para Todos): roxo em degradê
+const aptJacketTex = canvasTex(512, 256, (c, w, h) => {
+  const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, "#b8a2f0"); g.addColorStop(0.45, "#8a64dc"); g.addColorStop(1, "#4b2a9e");
+  c.fillStyle = g; c.fillRect(0, 0, w, h);
+  const cx = w / 2;
+  c.fillStyle = "#f4f0ff"; c.fillRect(cx - 2, 0, 4, h); // zíper
+  c.textAlign = "center"; c.fillStyle = "#ffffff";
+  c.font = "900 34px \"Baloo 2\", sans-serif"; c.fillText("APT", cx + 56, 70);
+  c.font = "700 11px \"Baloo 2\", sans-serif"; c.fillText("associação", cx + 56, 86); c.fillText("patinação", cx + 56, 98); c.fillText("para todos", cx + 56, 110);
+  c.fillStyle = "#3a2080"; c.fillRect(0, h - 12, w, 12); // barra
+});
+const aptLegTex = canvasTex(64, 512, (c, w, h) => {
+  c.clearRect(0, 0, w, h); c.save(); c.translate(w / 2, h / 2); c.rotate(-Math.PI / 2);
+  c.fillStyle = "#ffffff"; c.textAlign = "center"; c.textBaseline = "middle"; c.font = "800 34px \"Baloo 2\", sans-serif"; c.fillText("Patinação para todos", 0, 0); c.restore();
+});
 function plainTex(color, trim) {
   return canvasTex(64, 64, (c, w, h) => { c.fillStyle = color; c.fillRect(0, 0, w, h); if (trim) { c.fillStyle = trim; c.fillRect(0, h - 10, w, 10); } });
 }
@@ -82,7 +97,7 @@ export class Girl {
     this.lean = 0; this.bodyY = 0; this.bodyYT = 0;
     this.build();
     this.root.scale.setScalar(this.o.scale);
-    this.shadow = blobShadow(1.1); this.root.add(this.shadow);
+    this.shadow = blobShadow(1.1); this.root.add(this.shadow); castAll(this.root, true, false);
   }
   build() {
     const o = this.o, HIP = 0.92;
@@ -105,6 +120,19 @@ export class Girl {
       const knee = new THREE.Group(); knee.position.y = -0.34; leg.add(knee);
       b = new Builder();
       seg(b, G.cyl, outfit.shins || outfit.legs || o.pants, [0, 0, 0], [0, -0.28, 0], 0.085);
+      if (o.shoes === "sneaker") { // tênis branco
+        b.add(G.box, "#f4f4f6", { y: -0.33, z: 0.05, sx: 0.18, sy: 0.15, sz: 0.32 });
+        b.add(G.sph, "#f4f4f6", { y: -0.33, z: 0.2, sx: 0.18, sy: 0.15, sz: 0.12 });
+        b.add(G.box, "#c9ccd3", { y: -0.425, z: 0.06, sx: 0.19, sy: 0.04, sz: 0.36 });
+        b.add(G.box, "#b9a3ee", { y: -0.3, z: 0.13, sx: 0.08, sy: 0.02, sz: 0.1 });
+        knee.add(b.build());
+        if (side > 0) { // escrita "Patinação para todos" na perna
+          const dm = new THREE.MeshBasicMaterial({ map: aptLegTex, transparent: true, depthWrite: false });
+          const d1 = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 0.48), dm); d1.position.set(0.1, -0.1, 0.02); d1.rotation.y = Math.PI / 2 - 0.25; knee.add(d1);
+        }
+        this.rig.add(side > 0 ? "legL" : "legR", leg); this.rig.add(side > 0 ? "kneeL" : "kneeR", knee);
+        continue;
+      }
       // patins (quad)
       const sk = o.skate, wh = outfit.wheels || o.wheels;
       b.add(G.cyl, sk, { y: -0.27, sx: 0.2, sy: 0.16, sz: 0.2 });
@@ -120,7 +148,7 @@ export class Girl {
     }
     // tronco
     const torso = new THREE.Group(); torso.position.y = 0.04; pelvis.add(torso); this.torso = torso;
-    const topMat = o.outfit === 'maria' ? new THREE.MeshLambertMaterial({ map: shirtTex }) : mat(outfit.top);
+    const topMat = o.outfit === 'maria' ? new THREE.MeshLambertMaterial({ map: shirtTex }) : o.outfit === 'fefe' ? new THREE.MeshLambertMaterial({ map: aptJacketTex }) : mat(outfit.top);
     const shirt = new THREE.Mesh(new THREE.CylinderGeometry(0.235, 0.215, 0.58, 20, 1, false, Math.PI, Math.PI * 2), topMat);
     shirt.position.y = 0.27; torso.add(shirt);
     b = new Builder();
@@ -166,6 +194,7 @@ export class Girl {
       if (outfit.cuff) b.add(new THREE.TorusGeometry(0.065, 0.03, 5, 10), outfit.cuff, { y: -0.2, rx: Math.PI / 2 });
       b.add(G.sph, o.skin, { y: -0.29, sx: 0.12, sy: 0.14, sz: 0.1 });
       fore.add(b.build());
+      if (side > 0) { const th = new THREE.Mesh(new THREE.CapsuleGeometry(0.028, 0.07, 3, 6), mat(o.skin)); th.position.set(0, -0.28, 0.07); th.rotation.x = Math.PI / 2; th.visible = false; fore.add(th); this.thumb = th; }
       this.rig.add(side > 0 ? 'armL' : 'armR', arm); this.rig.add(side > 0 ? 'foreL' : 'foreR', fore);
       if (side > 0 && o.gimbal) this.buildGimbal(fore);
     }
@@ -249,6 +278,17 @@ export class Girl {
     } else if (o.hair === 'ponytail') {
       b.add(G.sph, hc, { y: cy + 0.15, z: -0.36, s: 0.14 });
       seg(b, G.cone, hc, [0, cy + 0.12, -0.38], [0, cy - 0.45, -0.42], 0.1);
+    } else if (o.hair === 'curlySide') {
+      // cabelo longo e bem cacheado, jogado para o lado esquerdo dela (+x)
+      const rr = (i) => { const v = Math.sin(i * 12.9898) * 43758.5453; return v - Math.floor(v); };
+      b.add(G.sph, hc, { y: cy - 0.12, z: -0.24, sx: 0.66, sy: 0.62, sz: 0.34 }); // volume atrás
+      for (let i = 0; i < 34; i++) { // cascata de cachos no ombro
+        const t = i / 33, x = 0.24 + Math.sin(t * 7) * 0.05 + rr(i) * 0.1, y = cy - 0.05 - t * 1.0, z = -0.12 + t * 0.32 + rr(i + 9) * 0.08;
+        b.add(i % 3 ? G.ico1 : G.sph, i % 4 ? hc : darker(hc, 1.6), { x, y, z, s: 0.17 + rr(i + 3) * 0.08 - t * 0.04 });
+      }
+      for (let i = 0; i < 14; i++) { const a = -0.4 + i / 13 * 2.2; b.add(G.ico1, hc, { x: Math.cos(a) * 0.3, y: cy + 0.05 + Math.sin(i) * 0.04, z: -Math.sin(a) * 0.12 - 0.15, s: 0.2 }); } // cachos no topo/trás
+      for (let i = 0; i < 6; i++) b.add(G.ico1, hc, { x: -0.26 - rr(i) * 0.04, y: cy - 0.12 - i * 0.07, z: -0.12, s: 0.13 }); // um pouco atrás da orelha direita
+      b.add(G.box, darker(o.skin, 0.85), { x: -0.08, y: cy + 0.345, z: 0.1, sx: 0.018, sy: 0.01, sz: 0.24, rx: 0.4 }); // risca de lado
     } else if (o.hair === 'curly') {
       for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; if (Math.sin(a) > 0.55) continue; b.add(G.sph, hc, { x: Math.cos(a) * 0.34, y: cy - 0.15 + (i % 3) * 0.04, z: Math.sin(a) * 0.3, s: 0.22 }); }
       b.add(G.sph, hc, { y: cy - 0.25, z: -0.2, sx: 0.65, sy: 0.6, sz: 0.35 });
@@ -276,6 +316,7 @@ export class Girl {
       eb.add(G.sph, '#111111', { x: 0.125 * s, y: cy + 0.015, z: 0.336, sx: 0.045, sy: 0.055, sz: 0.02 });
       eb.add(G.sph, '#ffffff', { x: 0.125 * s + 0.02, y: cy + 0.045, z: 0.345, s: 0.028 });
       eb.add(G.box, '#1a1210', { x: 0.125 * s + 0.045 * s, y: cy + 0.075, z: 0.318, sx: 0.04, sy: 0.012, sz: 0.01, rz: 0.5 * s }); // cílio
+      if (o.liner) { eb.add(G.box, '#0d0a0a', { x: 0.125 * s, y: cy + 0.078, z: 0.33, sx: 0.12, sy: 0.018, sz: 0.012 }); eb.add(G.box, '#0d0a0a', { x: 0.125 * s + 0.07 * s, y: cy + 0.09, z: 0.315, sx: 0.07, sy: 0.016, sz: 0.012, rz: 0.55 * s }); }
     }
     eyes.add(eb.build());
     this.eyesHappy = new THREE.Group(); head.add(this.eyesHappy); this.eyesHappy.visible = false;
@@ -288,6 +329,7 @@ export class Girl {
     mSmile.add(G.box, '#ffffff', { y: cy - 0.112, z: 0.338, sx: 0.15, sy: 0.022, sz: 0.004 });
     mSmile.add(new THREE.CircleGeometry(0.035, 8, Math.PI, Math.PI), '#e46a7a', { y: cy - 0.162, z: 0.3365, sx: 1.4 });
     this.mouthSmile = mSmile.build(); head.add(this.mouthSmile);
+    if (o.bigSmile) this.mouthSmile.scale.set(1.3, 1, 1.02);
     const mO = new Builder();
     mO.add(G.sph, '#5a1a24', { y: cy - 0.12, z: 0.32, sx: 0.09, sy: 0.12, sz: 0.04 });
     mO.add(G.sph, '#e46a7a', { y: cy - 0.155, z: 0.33, sx: 0.06, sy: 0.03, sz: 0.02 });
@@ -314,13 +356,14 @@ export class Girl {
     this.eyes.scale.setScalar(e === 'shock' ? 1.25 : 1);
   }
   play(mode) { if (this.mode !== mode) { this.mode = mode; this.modeTime = 0; } }
+  get holdsG() { return this.o.gimbal && this.holding !== false; }
   setBase() {
     const r = this.rig;
     r.set('body'); r.set('pelvis'); r.set('torso'); r.set('head');
     r.set('legL', 0, 0, 0.03); r.set('legR', 0, 0, -0.03); r.set('kneeL'); r.set('kneeR');
     r.set('armL', 0.05, 0, 0.12); r.set('foreL', -0.25);
     r.set('armR', 0.05, 0, -0.12); r.set('foreR', -0.25);
-    if (this.o.gimbal) { r.set('armL', -1.05, 0.25, 0.25); r.set('foreL', -0.75, 0, 0); }
+    if (this.holdsG) { r.set('armL', -1.05, 0.25, 0.25); r.set('foreL', -0.75, 0, 0); }
   }
   holdGimbal() { // mantém o gimbal na vertical
     if (!this.gimbal) return;
@@ -339,7 +382,7 @@ export class Girl {
         const br = Math.sin(t * 2.2);
         r.set('torso', 0.02 * br, 0, 0); r.set('head', 0.03 * br, Math.sin(t * 0.7) * 0.15, 0.04 * Math.sin(t * 0.9));
         by = 0.008 * br;
-        if (!this.o.gimbal) { r.set('armL', 0.05, 0, 0.12 + 0.03 * br); }
+        if (!this.holdsG) { r.set('armL', 0.05, 0, 0.12 + 0.03 * br); }
         break;
       }
       case 'skate': {
@@ -353,7 +396,7 @@ export class Girl {
         r.set('legR', -0.15 + Math.max(0, -s) * 0.55, -0.15, -0.04 - Math.max(0, -s) * 0.42);
         r.set('kneeL', 0.45 - Math.max(0, s) * 0.3); r.set('kneeR', 0.45 - Math.max(0, -s) * 0.3);
         by = -0.1 + Math.abs(c) * 0.04;
-        if (!this.o.gimbal) { r.set('armL', -s * 0.7, 0, 0.25); r.set('armR', s * 0.7, 0, -0.25); r.set('foreL', -0.5); r.set('foreR', -0.5); }
+        if (!this.holdsG) { r.set('armL', -s * 0.7, 0, 0.25); r.set('armR', s * 0.7, 0, -0.25); r.set('foreL', -0.5); r.set('foreR', -0.5); }
         else r.set('armL', -1.0 - s * 0.05, 0.25, 0.25 + s * 0.04);
         r.set('body', 0, 0, this.lean);
         break;
@@ -361,7 +404,7 @@ export class Girl {
       case 'jump': {
         r.set('torso', 0.1); r.set('head', -0.15);
         r.set('legL', -0.9, 0, 0.12); r.set('legR', -0.2, 0, -0.12); r.set('kneeL', 1.3); r.set('kneeR', 1.6);
-        if (!this.o.gimbal) { r.set('armL', -0.4, 0, 1.6); r.set('armR', -0.4, 0, -1.6); } else r.set('armL', -1.4, 0.2, 0.5);
+        if (!this.holdsG) { r.set('armL', -0.4, 0, 1.6); r.set('armR', -0.4, 0, -1.6); } else r.set('armL', -1.4, 0.2, 0.5);
         expr = 'happy'; k = 18;
         break;
       }
@@ -369,7 +412,7 @@ export class Girl {
         by = -0.42;
         r.set('torso', 0.7); r.set('head', -0.6);
         r.set('legL', -1.35, 0, 0.1); r.set('kneeL', 0.05); r.set('legR', -0.2, 0, -0.2); r.set('kneeR', 2.1);
-        if (this.o.gimbal) r.set('armL', -1.4, 0.3, 0.3);
+        if (this.holdsG) r.set('armL', -1.4, 0.3, 0.3);
         k = 20;
         break;
       }
@@ -378,7 +421,7 @@ export class Girl {
         r.set('torso', -0.45 + w * 0.1, 0, w * 0.1); r.set('head', -0.25, w * 0.3, 0);
         r.set('legL', -0.3, 0, 0.35); r.set('legR', 0.3, 0, -0.35); r.set('kneeL', 0.5); r.set('kneeR', 0.3);
         r.set('armL', -0.5 + w * 0.2, 0, 2.3);
-        if (!this.o.gimbal) r.set('armR', -0.5, 0, -2.3);
+        if (!this.holdsG) r.set('armR', -0.5, 0, -2.3);
         by = mt < 0.35 ? Math.sin(mt / 0.35 * Math.PI) * 0.45 : 0;
         expr = 'shock'; k = 22;
         break;
@@ -403,7 +446,7 @@ export class Girl {
         by = hop * 0.18;
         r.set('torso', -0.15, Math.sin(t * 3.5) * 0.25, 0); r.set('head', -0.25, 0, Math.sin(t * 7) * 0.12);
         r.set('armL', -0.2, 0, 2.6 + Math.sin(t * 12) * 0.25); r.set('foreL', -0.4);
-        if (!this.o.gimbal) { r.set('armR', -0.2, 0, -2.6 - Math.sin(t * 12 + 1) * 0.25); r.set('foreR', -0.4); }
+        if (!this.holdsG) { r.set('armR', -0.2, 0, -2.6 - Math.sin(t * 12 + 1) * 0.25); r.set('foreR', -0.4); }
         r.set('legL', -0.2, 0, 0.15); r.set('legR', 0.1, 0, -0.15); r.set('kneeL', 0.4 * hop); r.set('kneeR', 0.3 * hop);
         expr = 'happy';
         break;
@@ -416,7 +459,7 @@ export class Girl {
       }
       case 'pose': { // pose da foto
         r.set('torso', -0.05, 0, 0.05); r.set('head', 0.05, 0, 0.12);
-        if (this.o.gimbal) { r.set('armL', -0.9, -0.3, 0.9); r.set('foreL', -1.0); }
+        if (this.holdsG) { r.set('armL', -0.9, -0.3, 0.9); r.set('foreL', -1.0); }
         else { r.set('armL', -0.2, 0, 2.4); r.set('foreL', -0.5); r.set('armR', -0.1, 0, -0.5); r.set('foreR', -1.6); }
         r.set('legL', 0, 0, 0.12); r.set('legR', 0.25, 0, -0.08); r.set('kneeR', 0.3);
         expr = 'happy';
@@ -425,19 +468,19 @@ export class Girl {
       case 'arabesque': {
         r.set('torso', 0.55, 0, 0); r.set('head', -0.5);
         r.set('legR', 1.4, 0, -0.1); r.set('kneeR', 0.1); r.set('legL', 0, 0, 0.05);
-        r.set('armL', -1.4, 0, 0.6); if (!this.o.gimbal) r.set('armR', 0.4, 0, -1.5);
+        r.set('armL', -1.4, 0, 0.6); if (!this.holdsG) r.set('armR', 0.4, 0, -1.5);
         expr = 'happy';
         break;
       }
       case 'spin': {
-        r.set('armL', -0.1, 0, 1.4); if (!this.o.gimbal) r.set('armR', -0.1, 0, -1.4);
+        r.set('armL', -0.1, 0, 1.4); if (!this.holdsG) r.set('armR', -0.1, 0, -1.4);
         r.set('legR', -0.4, 0, -0.3); r.set('kneeR', 0.9);
         expr = 'happy';
         break;
       }
       case 'toss': { // jogada pro alto: estrela
         r.set('armL', 0, 0, 2.2); r.set('foreL', -0.1);
-        if (!this.o.gimbal) r.set('armR', 0, 0, -2.2);
+        if (!this.holdsG) r.set('armR', 0, 0, -2.2);
         r.set('legL', 0, 0, 0.55); r.set('legR', 0, 0, -0.55); r.set('head', -0.3);
         expr = 'happy'; k = 10;
         break;
@@ -448,6 +491,42 @@ export class Girl {
         by = -0.04; expr = 'happy';
         break;
       }
+      case "run": { // correndo a pé
+        this.phase += dt * 11;
+        const p = this.phase, s = Math.sin(p);
+        r.set("legL", -s * 0.75, 0, 0.03); r.set("legR", s * 0.75, 0, -0.03);
+        r.set("kneeL", 0.5 + Math.max(0, s) * 0.9); r.set("kneeR", 0.5 + Math.max(0, -s) * 0.9);
+        r.set("armL", s * 0.8, 0, 0.15); r.set("armR", -s * 0.8, 0, -0.15); r.set("foreL", -1.1); r.set("foreR", -1.1);
+        r.set("torso", 0.18); r.set("head", -0.1); by = Math.abs(Math.cos(p)) * 0.08; expr = "happy"; k = 20;
+        break;
+      }
+      case 'thumbs': { // joinha
+        r.set('armL', -1.25, 0, 0.35); r.set('foreL', -1.35, 0, 0); r.set('head', 0.05, 0, 0.1);
+        r.set('torso', -0.05, 0.15, 0); expr = 'happy';
+        break;
+      }
+      case 'lookself': { // se olha (blusa, tranças, patins)
+        const p = Math.min(1, mt / 1.6);
+        r.set('head', 0.55 - p * 0.5, Math.sin(mt * 2.4) * 0.5, 0); r.set('torso', 0.12, Math.sin(mt * 2.4) * 0.25, 0);
+        r.set('armL', -0.3, 0, 0.7); r.set('foreL', -0.9);
+        if (mt > 1.6) { r.set('head', -0.05, 0, 0.15); expr = 'happy'; }
+        break;
+      }
+      case 'hug': { // abraço apertado
+        r.set('armL', -1.35, -0.55, 0.25); r.set('foreL', -1.1, 0, 0);
+        r.set('armR', -1.35, 0.55, -0.25); r.set('foreR', -1.1, 0, 0);
+        r.set('torso', 0.1, 0, Math.sin(t * 3) * 0.06); r.set('head', 0.05, 0, Math.sin(t * 3) * 0.12 + 0.2);
+        by = Math.abs(Math.sin(t * 6)) * 0.03; expr = 'happy'; k = 10;
+        break;
+      }
+      case 'side': { // abraçada de lado: um braço por cima do ombro da amiga, o outro fazendo joinha
+        const d = this.sideDir ?? 1, a = d > 0 ? 'L' : 'R', o = d > 0 ? 'R' : 'L'; // d = 1: amiga do lado esquerdo
+        r.set('arm' + a, -0.15, 0, d * 1.7); r.set('fore' + a, -0.55, 0, 0);
+        r.set('arm' + o, -1.25, 0, -d * 0.35); r.set('fore' + o, -1.35, 0, 0);
+        r.set('head', 0.05, 0, d * (this.sideTilt ?? 0.18)); r.set('torso', 0, 0, d * 0.06);
+        expr = 'happy';
+        break;
+      }
       case 'clap': {
         const c = Math.sin(t * 16);
         r.set('armL', -1.2, -0.5 + c * 0.2, 0.2); r.set('foreL', -0.6); r.set('armR', -1.2, 0.5 - c * 0.2, -0.2); r.set('foreR', -0.6);
@@ -456,9 +535,11 @@ export class Girl {
       }
     }
     this.bodyY = damp(this.bodyY, by, k, dt);
-    this.body.position.y = this.bodyY;
+    this.body.position.y = this.bodyY + (this.o.shoes === 'sneaker' ? -0.1 : 0);
     r.apply(dt, k);
     this.holdGimbal();
+    if (this.gimbal) this.gimbal.visible = this.holding !== false;
+    if (this.thumb) this.thumb.visible = this.mode === 'thumbs';
     this.setExpr(expr);
     if (this.recDots) { const on = (t % 1) < 0.6; for (const d of this.recDots) d.visible = on; }
   }
@@ -472,10 +553,23 @@ const OUTFITS = {
   rena: { top: '#8a5432', pants: '#8a5432', skirt: '#b0703f', skirtTrim: '#f3e3c6', legs: '#5b351e', collar: '#d42330', sleeves: '#8a5432', wheels: '#ffffff' },
   neve: { top: '#e9f3ff', pants: '#bcd8ff', skirt: '#bcd8ff', skirtTrim: '#ffffff', legs: '#ffffff', collar: '#7fb6ff', sleeves: '#e9f3ff', wheels: '#9fd0ff' },
   pessoa: { top: '#4a7bd1', pants: '#334', legs: null },
+  fefe: { top: '#8a64dc', pants: '#5a36b0', legs: '#5f3bb6', shins: '#5232a6', sleeves: '#7f58d4', collar: '#b8a2f0', cuff: '#4b2a9e' },
 };
 
 export function buildMaria(opts) {
   return new Girl({ hair: opts.braids ? 'braids' : 'straight', glasses: !!opts.glasses, cast: true, gimbal: true, outfit: 'maria' });
+}
+// Fefe, a melhor amiga da Maria: pele clara, cachos longos de lado, delineado e gorro de Noel
+export function buildFefe() {
+  const f = new Girl({ skin: "#eec4a6", hair: "curlySide", hairColor: "#151012", outfit: "fefe", hat: "noel", liner: true, bigSmile: true, eyes: "#4a2a18", shoes: "sneaker" });
+  // medalha (aparece na foto final da equipe)
+  const mb = new Builder();
+  mb.add(G.box, "#e0202a", { x: -0.07, y: 0.47, z: 0.22, sx: 0.035, sy: 0.2, sz: 0.01, rz: 0.35, rx: -0.25 });
+  mb.add(G.box, "#ffffff", { x: 0.07, y: 0.47, z: 0.22, sx: 0.035, sy: 0.2, sz: 0.01, rz: -0.35, rx: -0.25 });
+  mb.add(G.cyl, "#ffd34d", { y: 0.36, z: 0.25, sx: 0.12, sy: 0.02, sz: 0.12, rx: Math.PI / 2 });
+  mb.add(G.cyl, "#e8b830", { y: 0.36, z: 0.262, sx: 0.07, sy: 0.005, sz: 0.07, rx: Math.PI / 2 });
+  f.medal = mb.build(); f.medal.visible = false; f.torso.add(f.medal);
+  return f;
 }
 const TEAM_SKINS = ['#f1c7a8', '#c08560', '#8d5a3c', '#e8b48f', '#a86f4c', '#f5d2bb'];
 const TEAM_HAIR = ['#1d130f', '#5a3420', '#c9913f', '#2b1b12', '#7a3b1c', '#e7c46a'];
@@ -580,7 +674,7 @@ export class Grump {
     mo.add(G.box, '#fff8c8', { y: 0.16, z: 0.33, sx: 0.14, sy: 0.03, sz: 0.01 });
     this.mouthOpen = mo.build(); this.mouthOpen.visible = false; head.add(this.mouthOpen);
     this.rig.add('body', this.body); this.rig.add('pelvis', pelvis); this.rig.add('torso', torso); this.rig.add('head', head);
-    this.shadow = blobShadow(1.4); this.root.add(this.shadow);
+    this.shadow = blobShadow(1.4); this.root.add(this.shadow); castAll(this.root, true, false);
     this.showMug(true);
     this.update(0.016); this.rig.snap();
   }
@@ -715,7 +809,7 @@ export class Dog {
     const tb = new Builder();
     for (let i = 0; i < 6; i++) tb.add(shaggy(new THREE.SphereGeometry(0.5, 6, 5), 0.2, 30 + i), i === 5 ? C2 : C, { y: 0.08 + i * 0.09, z: -0.04 - i * 0.025, s: 0.16 + Math.sin(i / 5 * Math.PI) * 0.08 });
     tail.add(tb.build(true));
-    this.shadow = blobShadow(1.0); this.root.add(this.shadow);
+    this.shadow = blobShadow(1.0); this.root.add(this.shadow); castAll(this.root, true, false);
   }
   play(m) { if (this.mode !== m) { this.mode = m; this.modeTime = 0; } }
   doBark() { this.bark = 0.35; }
@@ -824,7 +918,7 @@ export class Kid {
     const sm = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.48), new THREE.MeshBasicMaterial({ map: dudaSignTex, side: THREE.DoubleSide }));
     sign.add(sm);
     const st = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.7), mat('#c89a5a')); st.position.set(0, -0.4, -0.01); sign.add(st);
-    this.shadow = blobShadow(0.7); this.root.add(this.shadow);
+    this.shadow = blobShadow(0.7); this.root.add(this.shadow); castAll(this.root, true, false);
     this.root.scale.setScalar(1.0);
   }
   play(m) { if (this.mode !== m) { this.mode = m; this.modeTime = 0; } }

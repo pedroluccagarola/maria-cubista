@@ -4,9 +4,9 @@ import * as THREE from '../lib/three.module.min.js';
 import { Builder, G, mulberry, signTex, canvasTex, roundRect, starShapeGeo, heartShapeGeo, playShapeGeo, triGeo } from './util.js';
 
 export const CHUNK = 40;
-const STAR = starShapeGeo(0.25);
-const LIGHTS = ['#ff4d4d', '#ffd34d', '#4dff88', '#4dc3ff', '#ff7fe0', '#ffffff'];
-const plane = (b, x0, x1, z0, z1, color, y = 0, layer = 0) => b.add(G.plane, color, { x: (x0 + x1) / 2, y, z: (z0 + z1) / 2, sx: Math.abs(x1 - x0), sy: Math.abs(z1 - z0), rx: -Math.PI / 2 }, layer);
+export const STAR = starShapeGeo(0.25);
+export const LIGHTS = ['#ff4d4d', '#ffd34d', '#4dff88', '#4dc3ff', '#ff7fe0', '#ffffff'];
+export const plane = (b, x0, x1, z0, z1, color, y = 0, layer = 0) => b.add(G.plane, color, { x: (x0 + x1) / 2, y, z: (z0 + z1) / 2, sx: Math.abs(x1 - x0), sy: Math.abs(z1 - z0), rx: -Math.PI / 2 }, layer);
 
 // ---------- Peças ----------
 export function building(b, x, z, w, d, h, color, rnd, { tilt = 0, face = 1, roof = '#8a8f99', lit = 0.45, awning = null } = {}) {
@@ -163,7 +163,7 @@ function sandAndSea(b, z0, z1, xSand = 16, rnd) {
 // ---------- Fundos de trecho (chunks) ----------
 // Cada função recebe (b, rnd, extras) e preenche z de 0 a -40.
 const Z0 = 0, Z1 = -CHUNK;
-function streetBase(b, rnd, { left = 'sidewalk', right = 'sidewalk', track = '#5a5f6b' } = {}) {
+export function streetBase(b, rnd, { left = 'sidewalk', right = 'sidewalk', track = '#5a5f6b' } = {}) {
   plane(b, -4.2, 4.2, Z0, Z1, track);
   for (let z = -2; z > Z1; z -= 6) { b.add(G.box, '#f4f4f4', { x: -1.1, y: 0.01, z, sx: 0.12, sy: 0.02, sz: 2.4 }); b.add(G.box, '#f4f4f4', { x: 1.1, y: 0.01, z, sx: 0.12, sy: 0.02, sz: 2.4 }); }
   b.add(G.box, '#ffd34d', { x: -4.1, y: 0.01, z: -20, sx: 0.12, sy: 0.02, sz: 40 });
@@ -194,6 +194,7 @@ THEMES.porto = (b, rnd) => {
 };
 // T1b / T2 — Av. Ana Costa e Gonzaga: prédios dos dois lados, canteiro central com palmeiras
 THEMES.avenida = (b, rnd, ex = {}) => {
+  plane(b, -130, 130, Z0, Z1, '#8f897c', -0.04);
   streetBase(b, rnd);
   plane(b, -11, -9, Z0, Z1, '#3aa047', 0.15); // canteiro central
   plane(b, -20, -11, Z0, Z1, '#5a5f6b', 0.0);

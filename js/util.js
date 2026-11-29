@@ -231,3 +231,17 @@ export function fmt(n) {
   if (n >= 1e4) return (n / 1e3).toFixed(1).replace('.', ',') + ' mil';
   return n.toLocaleString('pt-BR');
 }
+
+// ---------- Sombras ----------
+// Configura uma luz direcional para projetar sombra numa área de `range` metros em volta do alvo.
+export const QUALITY = { level: 2, shadowSize: 2048 };
+export function setupShadow(light, range = 14, far = 60) {
+  light.castShadow = true;
+  const c = light.shadow.camera;
+  c.left = -range; c.right = range; c.top = range; c.bottom = -range; c.near = 0.5; c.far = far;
+  light.shadow.mapSize.set(QUALITY.shadowSize, QUALITY.shadowSize);
+  light.shadow.bias = -0.0006; light.shadow.normalBias = 0.03;
+  c.updateProjectionMatrix();
+  return light;
+}
+export function castAll(o, cast = true, receive = true) { o.traverse(c => { if (c.isMesh && !c.material?.transparent) { c.castShadow = cast; c.receiveShadow = receive; } }); return o; }
