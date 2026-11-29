@@ -86,7 +86,7 @@ class Rig {
 }
 
 // ---------- Patinadora (Maria e equipe) ----------
-export const SKIN_MARIA = '#c08560';
+export const SKIN_MARIA = '#dcaa86'; // moreno claro
 export class Girl {
   constructor(o = {}) {
     this.o = Object.assign({ skin: SKIN_MARIA, hair: 'straight', hairColor: '#1d130f', glasses: false, cast: false, gimbal: false, outfit: 'maria', eyes: '#3a2216', pants: '#6f93c9', skate: '#f6f2ee', wheels: '#6ee7c5', accent: '#ff6fa8', hat: null, scale: 1 }, o);
