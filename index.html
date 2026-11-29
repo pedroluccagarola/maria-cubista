@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#1b1440">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>Maria Cubista: Rumo ao Show</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛼</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Caveat:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="c"></canvas>
+
+  <!-- Carregando -->
+  <div id="loading" class="screen show">
+    <div class="load-box">
+      <div class="skate-ico">🛼</div>
+      <div>Preparando os patins...</div>
+    </div>
+  </div>
+
+  <!-- Menu / customização -->
+  <div id="menu" class="screen">
+    <div class="title-wrap">
+      <div class="title-small">🎄 uma aventura de Natal sobre rodas 🎄</div>
+      <h1 class="title">Maria Cubista<span>Rumo ao Show!</span></h1>
+    </div>
+    <div class="custom">
+      <div class="opt-group">
+        <div class="opt-label">Cabelo</div>
+        <div class="opt-row" data-opt="braids">
+          <button class="opt" data-val="1">Duas tranças</button>
+          <button class="opt" data-val="0">Liso</button>
+        </div>
+      </div>
+      <div class="opt-group">
+        <div class="opt-label">Óculos</div>
+        <div class="opt-row" data-opt="glasses">
+          <button class="opt" data-val="1">Com</button>
+          <button class="opt" data-val="0">Sem</button>
+        </div>
+      </div>
+      <button id="btn-play" class="big-btn">JOGAR ▶</button>
+      <div class="hint-controls" id="hint-controls"></div>
+    </div>
+  </div>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-left">
+      <div class="rec"><span class="rec-dot"></span>REC <span id="rec-time">00:00</span></div>
+      <div class="followers"><span class="handle">@mariacubista</span><span class="count"><b id="fol">122</b> seguidores</span></div>
+    </div>
+    <div class="hud-center">
+      <div id="place">Saboó</div>
+      <div class="route"><div class="route-bar"><div id="route-fill"></div></div><div id="route-dots"></div></div>
+    </div>
+    <div id="powerups"></div>
+  </div>
+  <div id="top-btns">
+    <button id="btn-pause" class="round-btn hidden" aria-label="Pausar">❚❚</button>
+    <button id="btn-mute" class="round-btn" aria-label="Som">🔊</button>
+  </div>
+
+  <div id="bubbles"></div>
+  <div id="popups"></div>
+  <div id="toast"></div>
+
+  <!-- Cartão entre trechos -->
+  <div id="card" class="screen">
+    <div class="card-box">
+      <div class="card-step" id="card-step">Trecho 1 de 5</div>
+      <div class="card-title" id="card-title">Chegando no Gonzaga!</div>
+      <div class="card-map" id="card-map"></div>
+      <div class="card-fact" id="card-fact"></div>
+      <button class="big-btn small" id="card-go">Bora! ▶</button>
+    </div>
+  </div>
+
+  <!-- Pausa -->
+  <div id="pause" class="screen">
+    <div class="card-box">
+      <div class="card-title">Pausado</div>
+      <button class="big-btn small" id="btn-resume">Continuar ▶</button>
+    </div>
+  </div>
+
+  <!-- Diálogo de cena -->
+  <div id="dialog" class="hidden">
+    <div class="dlg-name" id="dlg-name"></div>
+    <div class="dlg-text" id="dlg-text"></div>
+    <div class="dlg-btns" id="dlg-btns"></div>
+  </div>
+
+  <!-- Minigame de ritmo -->
+  <canvas id="rhythm" class="hidden"></canvas>
+
+  <!-- Foto polaroid -->
+  <div id="photo" class="screen">
+    <div class="polaroid" id="polaroid">
+      <img id="photo-img" alt="Foto da equipe">
+      <div class="pol-caption">Show de Natal 2026 • Rebouças 🎄</div>
+    </div>
+    <div class="photo-btns">
+      <button class="big-btn small ghost" id="btn-save">Salvar foto 💾</button>
+      <button class="big-btn small" id="btn-credits">Continuar ▶</button>
+    </div>
+  </div>
+
+  <!-- Créditos -->
+  <div id="credits" class="screen">
+    <div class="credits-inner">
+      <div class="cr-title">Feliz Natal!</div>
+      <div class="cr-msg">
+        Para <b>Maria Clara</b>, a <b>Maria Cubista</b>,<br>
+        10 anos sobre rodas. 🛼<br>
+        Que você continue patinando, gravando e brilhando em todos os shows.
+        <span class="cr-sign">Feito com carinho pelo seu irmão Pedro. ❤️</span>
+      </div>
+      <div class="cr-stats" id="cr-stats"></div>
+      <div class="cr-cast">
+        <div><b>Maria Cubista</b> — ela mesma, de braço engessado e tudo</div>
+        <div><b>Caramelo</b> — o cachorro mais famoso do vídeo</div>
+        <div><b>Duda</b> — a fãzinha número 1</div>
+        <div><b>Rabugento Verde</b> — que, no fundo, até curtiu o show</div>
+        <div><b>A equipe</b> — as patinadoras mais brilhantes de Santos</div>
+      </div>
+      <button class="big-btn" id="btn-again">Jogar de novo ↺</button>
+    </div>
+  </div>
+
+  <div id="fade"></div>
+  <div id="flash"></div>
+  <div id="letterbox"><div class="lb top"></div><div class="lb bottom"></div></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
