@@ -449,7 +449,8 @@ SPECIAL.reboucasRua = (b, rnd, g) => {
 export const RB = {
   entrance: new THREE.Vector3(-2.2, 0, -42.2), // portão principal, no gradil (praça ampliada: o ginásio e a fila ficam bem para dentro)
   gym: { x0: 9.9, x1: 26.4, z0: -27.5, z1: -5.5 },
-  door: new THREE.Vector3(23.2, 0, -27.5), // entrada do show (canto de cima à direita)
+  door: new THREE.Vector3(23.2, 0, -27.5), // entrada do show: à esquerda da frente do ginásio (olhando da entrada do Rebouças)
+  muralZ: -17, // mural dos shows anteriores, ao lado da fila na lateral oeste do ginásio
   queueX: 7.4,
 };
 // Gradil da praça (grade metálica verde de ~1,9 m sobre mureta, como a do Rebouças)
@@ -510,8 +511,15 @@ export function buildReboucasComplex({ skipNorth = false } = {}) {
   grass(-36, -15, -20, 6); grass(-14, -1, -2, 8); grass(28, 36, -26, -4);
   // GRADIL em volta da praça: mureta + grade verde, pilares, portões e luzinhas de Natal
   const FX = RX - 0.6, FZ = RZ - 0.6, E0 = RB.entrance;
-  const gates = [{ x: E0.x, w: 3.4, open: true }, { x: -24, w: 2.2, south: false }, { x: 4, w: 2.2, south: true }];
-  const inGap = (x, z) => gates.some(q => (q.south ? z > 0 : z < 0) && Math.abs(x - q.x) < q.w);
+  // side: n/s (posição em x) ou e/w (posição em z)
+  const gates = [{ x: E0.x, w: 3.4, open: true, side: 'n' }, { x: 4, w: 2.2, side: 's' }];
+  const along = q => (q.side === 'e' || q.side === 'w') ? 'z' : 'x';
+  const gatePos = (q, t) => { // ponto do gradil na coordenada t (x para n/s, z para e/w)
+    if (along(q) === 'x') return [t, (q.side === 's' ? 1 : -1) * FZ * Math.sqrt(Math.max(0, 1 - (t / FX) ** 2))];
+    return [(q.side === 'e' ? 1 : -1) * FX * Math.sqrt(Math.max(0, 1 - (t / FZ) ** 2)), t];
+  };
+  const onSide = (q, x, z) => q.side === 'n' ? z < 0 : q.side === 's' ? z > 0 : q.side === 'e' ? x > 0 : x < 0;
+  const inGap = (x, z, pad = 0) => gates.some(q => onSide(q, x, z) && Math.abs((along(q) === 'x' ? x : z) - (along(q) === 'x' ? q.x : q.z)) < q.w + pad);
   const fence = new THREE.Mesh(ellipseRibbon(FX, FZ, 0.55, 2.05, inGap), fenceMat());
   fence.castShadow = true; g.add(fence);
   const mureta = new THREE.Mesh(ellipseRibbon(FX, FZ, 0, 0.55, inGap), new THREE.MeshLambertMaterial({ color: '#d9d3c7', side: THREE.DoubleSide }));
@@ -527,27 +535,35 @@ export function buildReboucasComplex({ skipNorth = false } = {}) {
   }
   // portões: pilares de alvenaria + folhas de grade (o da entrada fica aberto)
   for (const q of gates) {
-    const zc = (q.south ? 1 : -1) * FZ * Math.sqrt(Math.max(0, 1 - (q.x / FX) ** 2));
+    const c0 = along(q) === 'x' ? q.x : q.z, [xc, zc] = gatePos(q, c0);
+    const inward = new THREE.Vector2(-xc, -zc).normalize();
     for (const sd of [-1, 1]) {
-      const px = q.x + sd * q.w, pz = (q.south ? 1 : -1) * FZ * Math.sqrt(Math.max(0, 1 - (px / FX) ** 2));
+      const [px, pz] = gatePos(q, c0 + sd * q.w);
       b.add(G.box, '#e9e4da', { x: px, y: 1.3, z: pz, sx: 0.55, sy: 2.6, sz: 0.55 });
       b.add(G.box, '#c41c26', { x: px, y: 2.68, z: pz, sx: 0.7, sy: 0.16, sz: 0.7 });
       b.glow(G.sphLo, '#ffe6a3', { x: px, y: 2.95, z: pz, s: 0.34 });
-      if (q.open) { // folha aberta para dentro
-        for (let k = 0; k < 7; k++) b.add(G.box, '#1d5a36', { x: px - sd * 0.35, y: 1.15, z: pz + (q.south ? -1 : 1) * (0.3 + k * 0.4), sx: 0.06, sy: 1.9, sz: 0.06 });
-        for (const yy of [0.35, 1.9]) b.add(G.box, '#1d5a36', { x: px - sd * 0.35, y: yy, z: pz + (q.south ? -1 : 1) * 1.5, sx: 0.08, sy: 0.08, sz: 2.8 });
+      if (q.open) { // folha aberta, girada para dentro da praça
+        const tx = (xc - px), tz = (zc - pz), tl = Math.hypot(tx, tz) || 1, ox = px + tx / tl * 0.35, oz = pz + tz / tl * 0.35;
+        for (let k = 0; k < 7; k++) b.add(G.box, '#1d5a36', { x: ox + inward.x * (0.3 + k * 0.4), y: 1.15, z: oz + inward.y * (0.3 + k * 0.4), sx: 0.06, sy: 1.9, sz: 0.06 });
+        for (const yy of [0.35, 1.9]) for (let k = 0; k < 7; k++) b.add(G.box, '#1d5a36', { x: ox + inward.x * (0.3 + k * 0.4), y: yy, z: oz + inward.y * (0.3 + k * 0.4), s: 0.1 });
       }
     }
-    if (!q.open) { // portão fechado
-      const L = q.w * 2 - 0.55;
-      for (let k = 0; k <= Math.round(L / 0.22); k++) b.add(G.box, '#1d5a36', { x: q.x - L / 2 + k * 0.22, y: 1.05, z: zc, sx: 0.06, sy: 1.9, sz: 0.06 });
-      for (const yy of [0.25, 1.15, 1.95]) b.add(G.box, '#1d5a36', { x: q.x, y: yy, z: zc, sx: L, sy: 0.08, sz: 0.08 });
+    if (!q.open) { // portão fechado (grade inteira entre os pilares)
+      const [ax, az] = gatePos(q, c0 - q.w + 0.3), [bx, bz] = gatePos(q, c0 + q.w - 0.3), L = Math.hypot(bx - ax, bz - az), ry = -Math.atan2(bz - az, bx - ax);
+      const n = Math.round(L / 0.22);
+      for (let k = 0; k <= n; k++) b.add(G.box, '#1d5a36', { x: ax + (bx - ax) * k / n, y: 1.05, z: az + (bz - az) * k / n, sx: 0.06, sy: 1.9, sz: 0.06 });
+      for (const yy of [0.25, 1.15, 1.95]) b.add(G.box, '#1d5a36', { x: (ax + bx) / 2, y: yy, z: (az + bz) / 2, sx: L, sy: 0.08, sz: 0.08, ry });
+      if (q.lock) { // trancado: corrente + cadeado no meio
+        for (let k = -3; k <= 3; k++) b.add(new THREE.TorusGeometry(0.07, 0.02, 4, 8), '#c8ccd2', { x: xc + Math.sin(ry) * 0 + k * 0.1 * Math.cos(ry), y: 1.15 + Math.abs(k) * 0.03, z: zc - k * 0.1 * Math.sin(ry), ry: k % 2 ? ry : ry + PI / 2 });
+        b.add(G.box, '#d8a830', { x: xc - inward.x * 0.08, y: 0.98, z: zc - inward.y * 0.08, sx: 0.2, sy: 0.24, sz: 0.1, ry });
+        b.add(new THREE.TorusGeometry(0.07, 0.02, 4, 10, PI), '#c8ccd2', { x: xc - inward.x * 0.08, y: 1.1, z: zc - inward.y * 0.08, ry });
+      }
     }
   }
   // borda arborizada por dentro do gradil (canteiros, árvores, palmeiras e bancos) — livre na fila, na porta e nos portões
   for (let i = 0; i < 44; i++) {
     const a = (i + 0.3) / 44 * PI * 2, k = 0.885 + (i % 2) * 0.03, x = Math.cos(a) * FX * k, z = Math.sin(a) * FZ * k;
-    if (inGap(x / k, z / k) || gates.some(q => Math.abs(x - q.x) < q.w + 2.2 && (q.south ? z > 0 : z < 0))) continue;
+    if (inGap(x / k, z / k, 2.6)) continue;
     if (x > 4 && x < 28 && z > -36 && z < -25) continue; // praça da porta do ginásio e a fila
     if (x > 8 && x < 28 && z > -27.6 && z < -4) continue; // ginásio
     if (x > -36 && x < -21 && z > 9 && z < 24) continue; // piscina de raias
@@ -610,24 +626,60 @@ export function buildReboucasComplex({ skipNorth = false } = {}) {
   b.add(G.box, '#e2ddd2', { x: -2.2, y: 1.6, z: 10.4, sx: 19.7, sy: 3.2, sz: 5.3 });
   b.add(G.box, '#4a4440', { x: -2.2, y: 3.3, z: 10.4, sx: 20.2, sy: 0.3, sz: 5.8 });
   // centro: caminhos, árvores, parquinho e a estrutura circular
-  b.add(G.box, '#bdb5a6', { x: -4, y: 0.09, z: -12, sx: 2.4, sy: 0.02, sz: 40 });
-  b.add(G.box, '#bdb5a6', { x: 7, y: 0.09, z: -30, sx: 40, sy: 0.02, sz: 2.8 }); // caminho de cima (entrada → fila → porta do ginásio)
-  b.add(G.box, '#a9a196', { x: RB.queueX, y: 0.08, z: -17, sx: 3.4, sy: 0.02, sz: 28 }); // caminho da fila
-  const cs = { x: -4.4, z: -25 }; // estrutura circular
-  b.add(G.cyl, '#d6cfc2', { x: cs.x, y: 0.25, z: cs.z, sx: 6, sy: 0.5, sz: 6 });
-  for (let i = 0; i < 8; i++) { const a = i / 8 * PI * 2; b.add(G.cylLo, '#ffffff', { x: cs.x + Math.cos(a) * 2.6, y: 1.8, z: cs.z + Math.sin(a) * 2.6, sx: 0.2, sy: 2.8, sz: 0.2 }); }
-  b.add(G.cone, '#c41c26', { x: cs.x, y: 4, z: cs.z, sx: 6.6, sy: 1.6, sz: 6.6 });
-  for (let i = 0; i < 16; i++) { const a = i / 16 * PI * 2; b.twinkle(G.sphLo, LIGHTS[i % 6], { x: cs.x + Math.cos(a) * 3.2, y: 3.2, z: cs.z + Math.sin(a) * 3.2, s: 0.2 }); }
-  const pl = { x: -5, z: -6 }; // parquinho
-  tplane(g, 'terra', pl.x - 4, pl.x + 4, pl.z + 3.5, pl.z - 3.5, 0.1);
-  b.add(G.box, '#e0202a', { x: pl.x - 2, y: 1.2, z: pl.z, sx: 1.2, sy: 0.1, sz: 3, rx: 0.6 });
-  b.add(G.box, '#ffd34d', { x: pl.x - 2, y: 1.2, z: pl.z - 1.6, sx: 1.2, sy: 2.4, sz: 1.2 });
-  for (const s of [-1, 1]) b.add(G.box, '#2a6fd1', { x: pl.x + 2, y: 1.2, z: pl.z + s * 1.4, sx: 0.12, sy: 2.4, sz: 0.12 });
-  b.add(G.box, '#2a6fd1', { x: pl.x + 2, y: 2.4, z: pl.z, sx: 0.12, sy: 0.12, sz: 3 });
-  for (const s of [-0.6, 0.6]) b.add(G.box, '#ff4fa3', { x: pl.x + 2, y: 0.6, z: pl.z + s, sx: 0.5, sy: 0.06, sz: 0.3 });
+  b.add(G.box, '#bdb5a6', { x: 5.4, y: 0.09, z: 10, sx: 2.4, sy: 0.02, sz: 8 }); // caminho entre o parquinho e o ginásio branco
+  b.add(G.box, '#bdb5a6', { x: 12.5, y: 0.09, z: -30, sx: 29, sy: 0.02, sz: 2.8 }); // caminho de cima (entrada → fila → porta do ginásio)
+  b.add(G.box, '#a9a196', { x: RB.queueX, y: 0.08, z: -16.5, sx: 3.4, sy: 0.02, sz: 29 }); // caminho da fila (lateral oeste do ginásio)
+  // gramado redondo com árvores e bancos (alto à esquerda)
+  const pk = { x: -9, z: -25.5 };
+  b.add(G.cyl, '#6fbf4a', { x: pk.x, y: 0.1, z: pk.z, sx: 12, sy: 0.06, sz: 12 });
+  b.add(G.cyl, '#d9d3c7', { x: pk.x, y: 0.07, z: pk.z, sx: 12.6, sy: 0.08, sz: 12.6 });
+  roundTree(b, pk.x, pk.z, r, true, 1.05);
+  for (let i = 0; i < 5; i++) { const a = i / 5 * PI * 2 + 0.4; roundTree(b, pk.x + Math.cos(a) * 3.8, pk.z + Math.sin(a) * 3.8, r, i % 2 === 0, 0.8); }
+  for (let i = 0; i < 4; i++) { const a = i / 4 * PI * 2 + 1.0, M = new THREE.Matrix4().makeTranslation(pk.x + Math.cos(a) * 6.6, 0, pk.z + Math.sin(a) * 6.6).multiply(new THREE.Matrix4().makeRotationY(-a - PI / 2)); b.add(G.box, '#8a5a32', { matrix: M, y: 0.45, sx: 1.6, sy: 0.08, sz: 0.45 }); b.add(G.box, '#8a5a32', { matrix: M, y: 0.75, z: -0.2, sx: 1.6, sy: 0.4, sz: 0.06 }); for (const q of [-0.65, 0.65]) b.add(G.box, '#3d4250', { matrix: M, x: q, y: 0.22, sx: 0.08, sy: 0.45, sz: 0.4 }); }
+  // carros estacionados SÓ na rua, junto ao portão de entrada (do lado de fora do gradil)
+  for (const ax of [-15, -11.2, -7.4, 3.2, 7, 10.8]) {
+    if (skipNorth && Math.abs(ax - E0.x) < 8) continue; // na corrida, deixa a rua de chegada livre
+    const A = RX + 1.4, B = RZ + 1.4, zz = -B * Math.sqrt(Math.max(0, 1 - (ax / A) ** 2));
+    car(b, ax, zz, CARS[(Math.round(ax * 7) % CARS.length + CARS.length) % CARS.length], Math.atan2(zz / (B * B), -ax / (A * A))); // alinhado com a curva da rua
+  }
+  // PARQUINHO DE AREIA (retângulo no centro): castelo em cima à esquerda, balanço, gangorra e o LABIRINTO embaixo
+  tplane(g, 'terra', -7.8, 3.9, 8.4, -16.9, 0.1);
+  for (const [x0, z0, x1, z1] of [[-7.9, -17, 4, -16.8], [-7.9, 8.3, 4, 8.5], [-7.9, -17, -7.7, 8.5], [3.8, -17, 4, 8.5]]) b.add(G.box, '#d9d3c7', { x: (x0 + x1) / 2, y: 0.18, z: (z0 + z1) / 2, sx: x1 - x0 + 0.1, sy: 0.25, sz: z1 - z0 + 0.1 }); // bordinha
+  { // gradinha em volta do parquinho (com duas aberturas: lado do caminho da fila e lado de cima)
+    const fx0 = -8.1, fx1 = 4.2, fz0 = -17.2, fz1 = 8.7, H = 1.15;
+    const seg = (x0, z0, x1, z1) => {
+      const L = Math.hypot(x1 - x0, z1 - z0), geo = new THREE.PlaneGeometry(L, H);
+      const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * L / 1.1);
+      const m = new THREE.Mesh(geo, fenceMat()); m.position.set((x0 + x1) / 2, H / 2 + 0.05, (z0 + z1) / 2); m.rotation.y = -Math.atan2(z1 - z0, x1 - x0); m.castShadow = true; g.add(m);
+      const n = Math.max(1, Math.round(L / 2.2)); for (let k = 0; k <= n; k++) b.add(G.box, "#1d5a36", { x: x0 + (x1 - x0) * k / n, y: H / 2 + 0.1, z: z0 + (z1 - z0) * k / n, sx: 0.1, sy: H + 0.2, sz: 0.1 });
+    };
+    seg(fx0, fz0, -2.2, fz0); seg(-0.4, fz0, fx1, fz0); // em cima, com abertura
+    seg(fx0, fz1, fx1, fz1); seg(fx0, fz0, fx0, fz1); // embaixo e à esquerda
+    seg(fx1, fz0, fx1, 4.0); seg(fx1, 5.8, fx1, fz1); // à direita (lado da fila), com abertura ao sul do mural
+    for (const [x, z] of [[-2.2, fz0], [-0.4, fz0], [fx1, 4.0], [fx1, 5.8]]) { b.add(G.box, "#ff4fa3", { x, y: 0.7, z, sx: 0.18, sy: 1.4, sz: 0.18 }); b.add(G.sph, "#ffd34d", { x, y: 1.5, z, s: 0.24 }); } // pilarzinhos coloridos das entradas
+  }
+  const ca = { x: -5.8, z: -10.4 }; // castelo
+  b.add(G.box, '#ffd34d', { x: ca.x, y: 1.1, z: ca.z, sx: 2.6, sy: 2.2, sz: 2.6 });
+  for (let k = 0; k < 4; k++) for (const zz of [-1.2, 1.2]) b.add(G.box, ['#ff4fa3', '#3fb8ff', '#9ee21f', '#ff8a00'][k], { x: ca.x - 1.05 + k * 0.7, y: 2.35, z: ca.z + zz, sx: 0.36, sy: 0.3, sz: 0.25 }); // ameias coloridas
+  for (const [dx, dz, tc, rc] of [[-1.3, -1.3, '#ff7ab8', '#7a3fd1'], [1.3, -1.3, '#5cc8ff', '#ff4fa3'], [-1.3, 1.3, '#a8e05a', '#3f6fe0'], [1.3, 1.3, '#ffa94d', '#e0202a']]) { b.add(G.cyl, tc, { x: ca.x + dx, y: 1.5, z: ca.z + dz, sx: 0.9, sy: 3, sz: 0.9 }); b.add(G.cone, rc, { x: ca.x + dx, y: 3.45, z: ca.z + dz, sx: 1.1, sy: 0.9, sz: 1.1 }); b.add(G.box, '#ffd34d', { x: ca.x + dx, y: 4.15, z: ca.z + dz, sx: 0.04, sy: 0.5, sz: 0.04 }); b.add(G.box, '#ff4fa3', { x: ca.x + dx + 0.15, y: 4.3, z: ca.z + dz, sx: 0.3, sy: 0.18, sz: 0.02 }); }
+  b.add(G.box, '#7a4a2a', { x: ca.x, y: 0.7, z: ca.z + 1.32, sx: 0.8, sy: 1.4, sz: 0.06 }); // portinha
+  b.add(G.box, '#3fb8ff', { x: ca.x + 1.9, y: 0.9, z: ca.z + 0.2, sx: 0.9, sy: 0.08, sz: 2.6, rx: 0.6 }); // escorregador
+  for (const s of [-1, 1]) b.add(G.box, '#2a6fd1', { x: -1.5, y: 1.2, z: -12 + s * 1.4, sx: 0.12, sy: 2.4, sz: 0.12 }); // balanço
+  b.add(G.box, '#2a6fd1', { x: -1.5, y: 2.4, z: -12, sx: 0.12, sy: 0.12, sz: 3 });
+  for (const s of [-0.6, 0.6]) b.add(G.box, '#ff4fa3', { x: -1.5, y: 0.6, z: -12 + s, sx: 0.3, sy: 0.06, sz: 0.5 });
+  b.add(G.box, '#ffd34d', { x: -4.5, y: 0.45, z: -3, sx: 3, sy: 0.08, sz: 0.3, rz: 0.12 }); b.add(G.box, '#e0202a', { x: -4.5, y: 0.22, z: -3, sx: 0.3, sy: 0.45, sz: 0.3 }); // gangorra
+  const lb = { x: 1.0, z: 3.1 }; // LABIRINTO: muretas baixas em anéis, cada anel com uma abertura
+  for (let ring = 0; ring < 4; ring++) {
+    const R = 0.8 + ring * 0.75, n = 14 + ring * 6, gap = ring * 1.9 + 0.6;
+    for (let i = 0; i < n; i++) {
+      const a = i / n * PI * 2; if (Math.abs(((a - gap + PI * 3) % (PI * 2)) - PI) > PI - 0.45) continue; // abertura
+      const M = new THREE.Matrix4().makeTranslation(lb.x + Math.cos(a) * R, 0, lb.z + Math.sin(a) * R).multiply(new THREE.Matrix4().makeRotationY(-a + PI / 2));
+      b.add(G.box, ring % 2 ? '#3f9a4a' : '#52b35c', { matrix: M, y: 0.32, sx: 2 * PI * R / n * 1.08, sy: 0.55, sz: 0.28 });
+    }
+  }
   b.add(G.box, '#efe6d6', { x: -24, y: 1.6, z: -10, sx: 6, sy: 3.2, sz: 5 }); b.add(ROOF4, '#b5482e', { x: -24, y: 3.9, z: -10, sx: 9, sy: 1.4, sz: 7.5, ry: PI / 4 });
-  for (const [x, z, l] of [[-30, -4, 1], [-20, 0, 1], [-26, -22, 1], [-14, -28, 1], [-12, -16, 0], [2, -20, 1], [-8, 2, 0], [-30, 4, 1], [32, -16, 1], [30, -22, 0], [3, -4, 0], [-18, -14, 1]]) roundTree(b, x, z, r, !!l, 1.05);
-  for (let i = 0; i < 6; i++) palm(b, -10 + i * 3.4, -33, r, true);
+  for (const [x, z, l] of [[-30, -4, 1], [-20, 0, 1], [-26, -22, 1], [-15, -33, 1], [-12, -16, 0], [-9.5, 2, 0], [-30, 4, 1], [32, -16, 1], [30, -22, 0], [-18, -14, 1], [-16, -26, 0]]) roundTree(b, x, z, r, !!l, 1.05);
+  for (let i = 2; i < 6; i++) if (i !== 3) palm(b, -10 + i * 3.4, -33, r, true); // (sem palmeira na rua dos carros nem no caminho da entrada)
   // portão de entrada (em cima) com letreiro
   const E = RB.entrance;
   for (const s of [-1, 1]) b.add(G.box, '#ffffff', { x: E.x + s * 3.2, y: 2, z: E.z, sx: 0.5, sy: 4, sz: 0.5 });
@@ -656,11 +708,12 @@ export function buildReboucasComplex({ skipNorth = false } = {}) {
   mk(signTex(['GINÁSIO'], { w: 512, h: 112, bg: '#2f7d4a', size: 64 }), 4, 0.9, D.x, 3.75, D.z - 2.5, PI);
   // mural dos shows anteriores ao lado do caminho da fila
   const wall = new Builder();
-  wall.add(G.box, '#ffffff', { x: 3.6, y: 2.4, z: -17, sx: 0.3, sy: 4.4, sz: 9.6 });
-  wall.add(G.box, '#c41c26', { x: 3.6, y: 4.75, z: -17, sx: 0.4, sy: 0.4, sz: 9.8 });
+  const MZ = RB.muralZ;
+  wall.add(G.box, '#ffffff', { x: 4.4, y: 2.4, z: MZ, sx: 0.3, sy: 4.4, sz: 9.6 });
+  wall.add(G.box, '#c41c26', { x: 4.4, y: 4.75, z: MZ, sx: 0.4, sy: 0.4, sz: 9.8 });
   const wm = wall.build(); wm.castShadow = true; g.add(wm);
-  mk(signTex(['Shows anteriores'], { w: 512, h: 96, bg: '#c41c26', size: 50, border: '#c41c26' }), 4.4, 0.8, 3.82, 4.75, -17, PI / 2);
+  mk(signTex(['Shows anteriores'], { w: 512, h: 96, bg: '#c41c26', size: 50, border: '#c41c26' }), 4.4, 0.8, 4.62, 4.75, MZ, PI / 2);
   [posterTex('Piratas', 'do Caribe', '#1a2433', '#ffd34d', 'pirate'), posterTex('Rei do', 'Pop', '#2a1036', '#ffffff', 'glove'), posterTex('Noite do', 'Rock', '#111111', '#ff3b3b', 'guitar'), posterTex('Viva! A vida', 'é uma festa!', '#ff4fa3', '#ffffff', 'party')]
-    .forEach((t, i) => mk(t, 2.0, 2.65, 3.8, 2.2, -13.7 - i * 2.2, PI / 2));
+    .forEach((t, i) => mk(t, 2.0, 2.65, 4.6, 2.2, MZ + 3.3 - i * 2.2, PI / 2));
   return g;
 }

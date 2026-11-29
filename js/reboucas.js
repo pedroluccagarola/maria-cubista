@@ -20,6 +20,7 @@ function pathPos(s, out = new THREE.Vector3()) {
   return out;
 }
 const GAP = 1.75;
+const DX = RB.door.x - 23.2, DZ = 23.2 - RB.door.x; // a porta foi para o canto noroeste: a fila "anda" DZ metros para o sul
 
 export class Reboucas {
   constructor(g) {
@@ -91,52 +92,53 @@ export class Reboucas {
     say(f.head, 'Olha o tamanho da fila!! 😱', { cls: 'fefe', offY: 1.2 });
     this.cam(E.x - 4, 9, E.z - 7, 5, 0.5, -22, 0.9); // alto, por cima da placa do portão
     const joinM = pathPos(1.5 + 14 * GAP + 0.3).clone(), joinF = joinM.clone().add(new THREE.Vector3(-0.85, 0, 0.2));
-    this.walk(f, [[E.x + 0.6, E.z + 4], [5.0, -26.5], [5.0, -19.2], joinF], 3.1);
-    await this.walk(m, [[E.x - 0.4, E.z + 4], [5.9, -27.2], [5.9, -19.6], joinM], 3.1);
+    this.walk(f, [[E.x + 0.6, E.z + 4], [5.4, -26.5], [5.4, joinF.z - 0.2], joinF], 3.1);
+    await this.walk(m, [[E.x - 0.4, E.z + 4], [6.0, -27.2], [6.0, joinM.z - 0.6], joinM], 3.1);
     m.root.rotation.y = f.root.rotation.y = Math.PI;
     // 2) mural dos shows anteriores, ao lado do caminho
-    if (port) this.cam(11.2, 3.0, -17, 3.6, 2.4, -17, 1.4); else this.cam(9.2, 2.6, -10.5, 3.6, 2.3, -17.5, 1.4); // no celular: de frente para o mural
+    const MZ = RB.muralZ;
+    if (port) this.cam(11.6, 3.0, MZ, 4.4, 2.4, MZ, 1.4); else this.cam(9.6, 2.6, MZ + 6.5, 4.4, 2.3, MZ - 0.5, 1.4); // de frente para o mural
     toast('🖼️ Mural dos shows anteriores<small>Piratas, Rei do Pop, Rock e "Viva! A vida é uma festa!"</small>', 3.4);
     await wait(3000);
-    this.cam(5.3, 3.3, port ? -9.5 : -11.5, RB.queueX, 1.3, -21.5, 1.4);
+    this.cam(5.3, 3.3, (port ? -9.5 : -11.5) + DZ, RB.queueX, 1.3, -21.5 + DZ, 1.4);
     await dialog('Maria', 'Que fila enorme! E todo mundo trouxe 1 kg de alimento pra doação 💚', ['Continuar ▶']);
     hideDialog();
     // 3) selfie com a Duda (que está bem na frente delas)
     const du = this.duda;
     du.root.rotation.y = 0; du.play('cheer');
     say(du.head, 'É A MARIA CUBISTA!! 😍', { cls: 'friend', offY: 1.1, big: true }); faceCard('duda', 'É A MARIA CUBISTA!! 😍');
-    this.cam(9.4, 2.1, -16.6, RB.queueX - 0.3, 1.1, -20.8, 2);
+    this.cam(9.4, 2.1, -16.6 + DZ, RB.queueX - 0.3, 1.1, -20.8 + DZ, 2);
     await wait(2200);
     await dialog('Duda', 'Feliz Natal, Maria!! Tira uma selfie comigo? A Fefe também! 📸', ['Claro! 📸']);
     hideDialog();
     du.play('selfie'); m.play('pose'); f.play('side'); f.sideDir = -1; f.sideTilt = 0.25;
     du.root.rotation.y = Math.PI - 0.2; m.root.rotation.y = Math.PI + 0.25; f.root.rotation.y = Math.PI + 0.45;
-    this.cam(9.6, 2.0, -23.8, 7.2, 1.25, -19.4, 4); // de lado, pega as três (Duda, Maria e Fefe)
+    this.cam(9.6, 2.0, -23.8 + DZ, 7.2, 1.25, -19.4 + DZ, 4); // de lado, pega as três (Duda, Maria e Fefe)
     await wait(1100);
     sfx.flash(); await wait(500); flash(450); sfx.shutter();
     this.g.score.followers += 300; setFollowers(this.g.score.followers, true);
     toast('📸 Selfie com a Duda e a Fefe!<small>+300 seguidores</small>', 2.2);
-    this.confetti.burst(new THREE.Vector3(RB.queueX, 2.5, -20), 50, 3, 5);
+    this.confetti.burst(new THREE.Vector3(RB.queueX, 2.5, -20 + DZ), 50, 3, 5);
     await wait(1800);
     du.play('wave'); du.root.rotation.y = Math.PI; m.play('idle'); f.play('cheer'); m.root.rotation.y = f.root.rotation.y = Math.PI;
     // 4) o Rabugento tenta furar a fila lá na frente, na porta
     const gr = this.grump; gr.root.visible = true; gr.play('peek'); gr.showMug(true);
-    this.cam(23.4, 3.4, -36.4, 22.6, 1.3, -29.6, 1.3); // de dentro da praça, de frente para a porta do ginásio
+    this.cam(23.4 + DX, 3.4, -36.4, 22.6 + DX, 1.3, -29.6, 1.3); // de dentro da praça, de frente para a porta do ginásio
     await this.walk(gr, [[30, -32.6], [RB.door.x - 0.2, -31.2], [RB.door.x - 0.4, -29.7]], 2.6);
     gr.play('peek'); gr.root.rotation.y = Math.PI / 2;
     say(gr.head, 'Hehe… ninguém vai perceber.', { cls: 'grump', offY: 1.3 }); faceCard('grump', 'Hehe… ninguém vai perceber.');
     await wait(3400);
     say(gr.head, nextGrumpLine(), { cls: 'grump', offY: 1.3 });
-    this.cam(19.5, 6.2, -38, 20.5, 1.3, -29.5, 1.4);
+    this.cam(19.5 + DX, 6.2, -38, 20.5 + DX, 1.3, -29.5, 1.4);
     say(f.head, 'Ei! Sem furar fila, moço!! 😤', { cls: 'fefe', offY: 1.2 });
     const ch = await dialog('Maria', 'O Rabugento Verde tá furando a fila lá na frente!', ['Pro fim da fila, moço! 👉', 'Chamar o Caramelo 🐶']);
     hideDialog();
     this.queue.slice(0, 6).forEach(q => q.ch.play('clap'));
-    this.cam(24, 3.0, -35.5, 21.5, 1.3, -29.5, 1.6);
+    this.cam(24 + DX, 3.0, -35.5, 21.5 + DX, 1.3, -29.5, 1.6);
     sfx.boo(); toast('😤 "Ôôôô, pro fim da fila!"', 2);
     if (ch === 1) {
       const dg = this.dog; dg.root.visible = true; dg.play('run'); dg.root.position.set(RB.queueX - 2, 0, -20);
-      this.walk(dg, [[RB.queueX - 1.5, -31.2], [RB.door.x - 2, -30.5]], 7);
+      this.walk(dg, [[RB.queueX - 1.5, -31.2], [RB.door.x - 1.6, -31.0]], 7);
       await wait(2600); dg.doBark(); sfx.bark(); say(dg.head, 'AU AU AU!! 🐶', { cls: 'friend', offY: 0.9, big: true }); faceCard('dog', 'AU AU AU!! 🐶');
       this.g.score.caramelo++;
       await wait(900);
@@ -145,10 +147,10 @@ export class Reboucas {
     say(gr.head, 'Tá bom, tá bom… Hmpf.', { cls: 'grump', offY: 1.3 }); faceCard('grump', 'Tá bom, tá bom… Hmpf.');
     await wait(2600);
     // vai lá para o fim da fila
-    this.cam(5.4, 4.6, -8, RB.queueX, 1.2, -22, 1.2);
+    this.cam(6.8, 4.6, -8 + DZ, RB.queueX, 1.2, -22 + DZ, 1.2);
     const endS = pathPos(1.5 + 15 * GAP + 0.8).clone();
     if (ch === 1) this.walk(this.dog, [[RB.queueX - 1.4, -31], [RB.queueX - 1.6, endS.z + 1.2]], 5);
-    await this.walk(gr, [[RB.door.x - 1.5, -30.3], [18, -31.2], [5.2, -31.2], [5.2, endS.z + 0.4], endS], 4.6); // por dentro do gradil
+    await this.walk(gr, [[RB.door.x - 1.2, -31.3], [5.2, -31.4], [5.2, endS.z + 0.4], endS], 4.6); // contorna a fila por fora
     gr.play('idle'); gr.root.rotation.y = Math.PI; this.gq = { ch: gr, s: 1.5 + 15 * GAP + 0.8, side: 0 };
     if (ch === 1) { this.dog.play('sit'); this.dog.root.rotation.y = Math.PI / 2; }
     this.g.score.followers += 150; setFollowers(this.g.score.followers, true);
@@ -215,7 +217,7 @@ export class Reboucas {
     // câmera
     if (this.camFollow) { // segue a Maria por fora do ginásio (oeste no caminho central, norte no caminho de cima)
       const mp = this.maria.root.position, top = this.mq.s < SEG[0] + 2;
-      if (top) this.cam(mp.x - 4.5, 3.4, mp.z - 1.7, mp.x + 2.2, 1.2, mp.z + 0.3, 2); // atrás dela, por dentro do gradil else this.cam(mp.x - 2.4, 3.6, mp.z + 5.5, mp.x, 1.3, mp.z - 3, 2.2);
+      if (top) this.cam(mp.x - 4.5, 3.4, mp.z - 1.7, mp.x + 2.2, 1.2, mp.z + 0.3, 2); /* atrás dela, por dentro do gradil */ else this.cam(mp.x - 2.4, 3.6, mp.z + 5.5, mp.x, 1.3, mp.z - 3, 2.2);
     }
     const cam = this.g.camera;
     this.camPos.x = damp(this.camPos.x, this.camT.x, this.camK, dt); this.camPos.y = damp(this.camPos.y, this.camT.y, this.camK, dt); this.camPos.z = damp(this.camPos.z, this.camT.z, this.camK, dt);
